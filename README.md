@@ -91,6 +91,7 @@ v0.3 首次启动会自动写入内容库：17 个学习种类、5 个月航道�
 - **一直卡在 `error_prone_annotations` / `j2objc-annotations` 下载失败**：新版 `build.gradle.kts` 已排除这两个纯注解 jar（它们是 Guava 的编译期注解，运行不需要），上传根目录的 `build.gradle.kts` 即可绕过
 - **重要**：报错时请确认仓库里的 `.github/workflows/build.yml` 是最新版（日志里出现 `构建尝试 1/5` 才说明新版生效）；旧版只有一条 `gradle assembleDebug`，没有自动重试
 - **`.github` 是隐藏文件夹，手机文件管理器常常拖不上去**：直接在 GitHub 网页里改 —— 打开该文件 → 右上角铅笔图标 → 全选删掉 → 粘贴新内容 → 底部点 Commit changes
+- **重试循环不生效（只跑一次就结束）**：GitHub 默认用 `bash -e`，脚本里必须有 `set +e`，否则第一次失败脚本就退出了
 
 - **Actions 显示红色叉号**：截图报错发给我，是代码问题，我来修
 - **找不到 Artifacts**：确认编译是绿色对勾状态，红色/黄色都没有产物
