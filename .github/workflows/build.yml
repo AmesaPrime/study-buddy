@@ -1,35 +1,45 @@
 name: Build Android APK
+
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.7'
+
+      # 网络抽风（429 / 超时）时自动重试：
+      # 第 1 次用缓存；之后加 --refresh-dependencies 强制重新解析，并把 HTTP 超时放宽。
+      # 注意：GitHub 默认用 `bash -e`，必须 set +e 关掉「出错立即退出」，
+      # 否则第一次失败就直接结束脚本，重试逻辑根本不会执行。
       - name: Build Debug APK
         run: |
           set -o pipefail
+          set +e
           for i in 1 2 3 4 5; do
             echo "===== 构建尝试 $i/5 ====="
             EXTRA=""
             if [ "$i" != "1" ]; then EXTRA="--refresh-dependencies"; fi
-            gradle assembleDebug --no-daemon --stacktrace $EXTRA \
+            if gradle assembleDebug --no-daemon --stacktrace $EXTRA \
                  -Dorg.gradle.internal.repository.max.retries=6 \
+                 -Dorg.gradle.internal.repository.initial.backoff=1500 \
                  -Dorg.gradle.internal.http.connectionTimeout=120000 \
-                 -Dorg.gradle.internal.http.socketTimeout=120000 2>&1 | tee gradle-out.log
-            if [ "${PIPESTATUS[0]}" = "0" ]; then
+                 -Dorg.gradle.internal.http.socketTimeout=120000 2>&1 | tee gradle-out.log; then
               echo "BUILD_OK"
               exit 0
             fi
@@ -40,6 +50,7 @@ jobs:
           done
           echo "BUILD_FAILED_AFTER_5_TRIES"
           exit 1
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
