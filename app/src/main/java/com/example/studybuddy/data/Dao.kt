@@ -53,6 +53,32 @@ interface StudyDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCheckIn(checkIn: CheckIn)
 
+    // 番茄专注
+    @Query("SELECT * FROM pomodoro_sessions WHERE date = :date ORDER BY timestamp DESC")
+    fun sessionsOn(date: String): Flow<List<PomodoroSession>>
+
+    @Query("SELECT * FROM pomodoro_sessions ORDER BY timestamp DESC")
+    fun allSessions(): Flow<List<PomodoroSession>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSession(session: PomodoroSession)
+
+    @Delete
+    suspend fun deleteSession(session: PomodoroSession)
+
+    // 契约
+    @Query("SELECT * FROM contracts WHERE isActive = 1 ORDER BY id DESC LIMIT 1")
+    fun activeContract(): Flow<StudyContract?>
+
+    @Query("SELECT * FROM contracts ORDER BY id DESC")
+    fun allContracts(): Flow<List<StudyContract>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertContract(contract: StudyContract): Long
+
+    @Update
+    suspend fun updateContract(contract: StudyContract)
+
     // 设置
     @Query("SELECT * FROM settings WHERE id = 1")
     fun setting(): Flow<ExamSetting?>

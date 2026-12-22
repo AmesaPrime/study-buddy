@@ -4,6 +4,61 @@
 
 ---
 
+## ⚠️ 脚本已修复 —— 如果你之前编译失败（红叉），先做这一步
+
+第一次给的编译脚本里有一个多余的「Setup Android SDK」步骤，它会去下载一个已被谷歌删除的旧组件，导致编译在开始前就失败。**现已删除该步骤，脚本已修好。**
+
+如果你之前已经按老脚本建过仓库、编译出现过红色叉号，不用重建仓库，只要把脚本更新一下：
+
+1. 进入你的仓库，点顶部的 `Code` 标签
+2. 依次点开 `.github` 文件夹 → `workflows` 文件夹 → 点击里面的 `build.yml`（或 `main.yml`，看你当时起的名字）
+3. 点文件右上角的铅笔图标（编辑）
+4. 把编辑框里的内容**全部删掉**，粘贴下面这段**修好的脚本**（就是本教程第 3B 步的那段，已同步更新）：
+
+```yaml
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: study-buddy-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+```
+
+5. 拉到页面最下面，点绿色的 `Commit changes` 提交
+6. 点顶部 `Actions` 标签，会看到新的一次编译自动开始，等 3–8 分钟看绿色对勾
+
+> 如果你是**第一次**从头开始做，忽略这一节，直接从下面的「开工前准备」开始即可 —— 第 3B 步里的脚本已经是修好的版本。
+
+---
+
 ## 开工前准备
 
 1. 一台能上网的电脑（Windows 或 Mac 都行）
@@ -87,14 +142,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install build tools
-        run: |
-          sdkmanager "platforms;android-34" "build-tools;34.0.0"
-          yes | sdkmanager --licenses || true
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
@@ -120,10 +167,37 @@ jobs:
 ## 第 4 步：等它自动编译
 
 1. 在仓库页面点顶部的 `Actions` 标签
-2. 左侧列表里点 `Build Android APK`
-3. 右边会出现一次运行记录（名字类似 "Build Android APK"），点进去
-4. 等 3–8 分钟（第一次会慢一些），页面上方出现**绿色对勾**就是编译成功了
-5. 如果是**红色叉号**：点进去看报错，把报错信息截图发给我，我来改代码
+
+### 情况 A：看到 "Get started with GitHub Actions" 引导页（有 Simple workflow 卡片）
+
+**这是新仓库的正常状态**，说明编译脚本还没建。好在就在这个页面直接建，不用退回去找左侧列表：
+
+1. 点标题下方那行字里的蓝色链接 **`set up a workflow yourself`**（在 "Get started with GitHub Actions" 下面第二段话里）
+2. 打开编辑器后，顶部文件名框默认是 `.github/workflows/main.yml` —— 把 `main.yml` 改成 **`build.yml`**（完整就是 `.github/workflows/build.yml`）
+3. 把编辑器里的默认内容**全部删干净**，把上面第 3B 步那段脚本从头到尾粘贴进去
+4. 点右上角绿色的 **`Commit changes`** 提交
+5. 提交后页面跳回 Actions，这时就会出现 `Build Android APK` 的运行记录，点进去看进度
+
+### 情况 B：左侧列表能看到 `Build Android APK`
+
+直接点它，跳到下面的第 4 小步。
+
+### 情况 C：左侧是空的，但不是引导页
+
+说明第 3B 步的编译脚本没真正提交上去，按下面的排查做法：
+
+   **排查：确认编译脚本在不在**
+   - 点仓库顶部的 `Code` 标签回到文件列表
+   - 看文件列表里有没有 `.github` 这个文件夹（可能显示为折叠的文件夹图标，点一下展开）
+     - **没有** → 3B 没做成，回到第 3B 步重新做一遍：点 `Add file` → `Create new file`，文件名填 `.github/workflows/build.yml`，粘贴脚本，提交。提交完再点 `Actions` 看
+     - **有** → 点进去，确认路径是 `.github` → `workflows` → `build.yml`，并且文件内容开头是 `name: Build Android APK`。如果路径不对（比如文件直接躺在 `.github` 里、少了 `workflows` 这一层），点进该文件选编辑，把文件名改成正确路径
+   - 如果文件确实在正确位置，`Actions` 左侧还是空的：在 `Code` 页面随便改一下 README 并提交一次（比如加个空格），这次提交会重新触发编译
+
+4. 进入 `Build Android APK` 后，右边会出现运行记录（名字类似 "Build Android APK"），点进去
+5. 等 3–8 分钟（第一次会慢一些），页面上方出现**绿色对勾**就是编译成功了
+6. 如果是**红色叉号**：点进去看报错，把报错信息截图发给我，我来改代码
+
+> 小技巧：只要 `Actions` 标签下能看到**任何一条运行记录**，直接点那条记录进去就行，不一定非要从左侧列表进。
 
 ---
 
