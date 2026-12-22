@@ -61,4 +61,38 @@ object DateUtil {
         }
         return count
     }
+
+    /** 简短日期：M/d */
+    fun md(date: String): String {
+        val parts = date.split("-")
+        if (parts.size < 3) return date
+        return "${parts[1].trimStart('0')}/${parts[2].trimStart('0')}"
+    }
+
+    /** 该日期所在周的周一 */
+    fun mondayOf(date: String): String {
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = parse(date)
+        val dow = cal.get(Calendar.DAY_OF_WEEK)
+        val diff = when (dow) {
+            Calendar.MONDAY -> 0
+            Calendar.TUESDAY -> -1
+            Calendar.WEDNESDAY -> -2
+            Calendar.THURSDAY -> -3
+            Calendar.FRIDAY -> -4
+            Calendar.SATURDAY -> -5
+            else -> -6
+        }
+        return addDays(date, diff)
+    }
+
+    /** 该日期所在周的 7 天（周一 → 周日） */
+    fun weekDates(date: String): List<String> {
+        val monday = mondayOf(date)
+        return (0 until 7).map { addDays(monday, it) }
+    }
+
+    /** 相差天数（b - a） */
+    fun daysBetween(a: String, b: String): Int =
+        TimeUnit.MILLISECONDS.toDays(parse(b) - parse(a)).toInt()
 }

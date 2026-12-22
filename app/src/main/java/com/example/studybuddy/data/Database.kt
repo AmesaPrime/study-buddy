@@ -27,10 +27,54 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+// 学习种类 / 计划 / 里程碑 / 奖品 + 任务与设置扩展
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS categories (" +
+                "id TEXT NOT NULL, subject TEXT NOT NULL, name TEXT NOT NULL, " +
+                "doneCount INTEGER NOT NULL, totalCount INTEGER NOT NULL, unit TEXT NOT NULL, " +
+                "note TEXT NOT NULL, sortOrder INTEGER NOT NULL, PRIMARY KEY(id))"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS plans (" +
+                "id TEXT NOT NULL, type TEXT NOT NULL, parentId TEXT NOT NULL, title TEXT NOT NULL, " +
+                "range TEXT NOT NULL, focus TEXT NOT NULL, sortOrder INTEGER NOT NULL, PRIMARY KEY(id))"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS plan_goals (" +
+                "id TEXT NOT NULL, planId TEXT NOT NULL, categoryId TEXT NOT NULL, " +
+                "target INTEGER NOT NULL, done INTEGER NOT NULL, PRIMARY KEY(id))"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS milestones (" +
+                "id TEXT NOT NULL, name TEXT NOT NULL, current INTEGER NOT NULL, target INTEGER NOT NULL, " +
+                "icon TEXT NOT NULL, color TEXT NOT NULL, sortOrder INTEGER NOT NULL, PRIMARY KEY(id))"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS rewards (" +
+                "id TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL, cost INTEGER NOT NULL, " +
+                "icon TEXT NOT NULL, color TEXT NOT NULL, isRedeemed INTEGER NOT NULL, " +
+                "sortOrder INTEGER NOT NULL, PRIMARY KEY(id))"
+        )
+        db.execSQL("ALTER TABLE tasks ADD COLUMN categoryId TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE tasks ADD COLUMN difficulty INTEGER NOT NULL DEFAULT 2")
+        db.execSQL("ALTER TABLE tasks ADD COLUMN isReview INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE tasks ADD COLUMN reviewStep INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE tasks ADD COLUMN nextReview TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE settings ADD COLUMN points INTEGER NOT NULL DEFAULT 1280")
+        db.execSQL("ALTER TABLE settings ADD COLUMN isSupervisor INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE settings ADD COLUMN loadGrowth INTEGER NOT NULL DEFAULT 8")
+        db.execSQL("ALTER TABLE settings ADD COLUMN targetTaskCount INTEGER NOT NULL DEFAULT 6")
+    }
+}
+
 @Database(
     entities = [StudyTask::class, ReviewItem::class, CheckIn::class,
-        PomodoroSession::class, StudyContract::class, ExamSetting::class],
-    version = 2,
+        PomodoroSession::class, StudyContract::class, ExamSetting::class,
+        StudyCategory::class, PlanStage::class, PlanGoal::class,
+        Milestone::class, Reward::class],
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -47,7 +91,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "study_buddy.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                 INSTANCE = db
                 db

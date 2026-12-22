@@ -1,0 +1,24 @@
+{
+  "subject": "英语二",
+  "source": "通用模板(全国统考,内容固定)",
+  "note": "按阶段推进:基础期背词+长难句,强化期真题阅读,冲刺期全套真题+作文。用户可改单词书和真题年份。",
+  "settings": {
+    "wordsPerDay": 100,
+    "wordBook": "考研词汇闪过/红宝书(可改)",
+    "readingPerDay": "1-2篇真题阅读",
+    "examYears": "2010-2025(可改)"
+  },
+  "phases": [
+    {"name": "基础期", "months": "现在-2026.3", "taskTypes": ["背单词100个", "长难句3-5句", "精读真题阅读1篇"], "dailyMinutes": 120},
+    {"name": "强化期", "months": "2026.4-8", "taskTypes": ["真题阅读1-2篇", "新题型/翻译", "单词复习", "每周1篇作文"], "dailyMinutes": 150},
+    {"name": "冲刺期", "months": "2026.9-11", "taskTypes": ["全套真题", "整理作文模板", "每周1篇大小作文"], "dailyMinutes": 150},
+    {"name": "模考期", "months": "2026.12", "taskTypes": ["近5年真题3小时模考", "复盘错题"], "dailyMinutes": 120}
+  ],
+  "taskTemplates": [
+    {"id": "en-words", "name": "背单词", "unit": "个", "defaultQty": 100, "verify": "拍照", "review": [1, 2, 4, 7, 15]},
+    {"id": "en-reading", "name": "真题阅读精读", "unit": "篇", "defaultQty": 1, "verify": "拍照", "review": [1, 7]},
+    {"id": "en-long", "name": "长难句分析", "unit": "句", "defaultQty": 5, "verify": "拍照", "review": [1, 4]},
+    {"id": "en-writing", "name": "作文仿写/模板", "unit": "篇", "defaultQty": 1, "verify": "拍照", "review": [2, 7, 15]},
+    {"id": "en-mock", "name": "全套真题模考", "unit": "套", "defaultQty": 1, "verify": "百分比", "review": [1, 7]}
+  ]
+}

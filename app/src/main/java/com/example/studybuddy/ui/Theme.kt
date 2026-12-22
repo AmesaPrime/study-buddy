@@ -13,33 +13,51 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** 少女风 × HarmonyOS 设计令牌 */
 object Harmony {
-    val Blue = Color(0xFF0A59F7)
-    val BlueLight = Color(0xFF4D8BFF)
-    val BluePale = Color(0xFFE8F0FF)
-    val Pink = Color(0xFFFF6B9D)
-    val PinkPale = Color(0xFFFFE8F0)
-    val Green = Color(0xFF00B42A)
-    val GreenPale = Color(0xFFE8FFEB)
-    val Orange = Color(0xFFFF7A00)
-    val OrangePale = Color(0xFFFFF3E8)
-    val Purple = Color(0xFF7B61FF)
-    val PurplePale = Color(0xFFF0ECFF)
-    val Red = Color(0xFFF53F3F)
-    val Bg = Color(0xFFF5F7FA)
+    val Bg = Color(0xFFF2F1F9)
     val Card = Color(0xFFFFFFFF)
-    val Ink = Color(0xFF1D2129)
-    val Ink2 = Color(0xFF4E5969)
-    val Ink3 = Color(0xFF86909C)
-    val Line = Color(0xFFE5E8EF)
+    val Ink = Color(0xFF38356B)
+    val Ink2 = Color(0xFF9491B4)
 
-    fun subjectColor(s: String): Color = when {
-        s.contains("政治") -> Red
-        s.contains("英语") -> Blue
-        s.contains("数学") -> Purple
-        s.contains("专业") -> Green
-        s.contains("语文") -> Orange
-        else -> Pink
+    val Blue = Color(0xFF6B7CF6)
+    val BlueLight = Color(0xFF8B9BFF)
+    val BluePale = Color(0xFFEDEBFB)
+
+    val Pink = Color(0xFFFF90BC)
+    val PinkLight = Color(0xFFFFB0D1)
+    val PinkPale = Color(0xFFFFEFF6)
+
+    val Purple = Color(0xFFA88BF2)
+    val PurpleLight = Color(0xFFC0AAFA)
+    val PurplePale = Color(0xFFF1ECFF)
+
+    val Mint = Color(0xFF57D1B2)
+    val MintLight = Color(0xFF7FE0C8)
+    val MintPale = Color(0xFFE6F8F2)
+
+    val Orange = Color(0xFFFFAE70)
+    val OrangePale = Color(0xFFFFF2E8)
+
+    val Gold = Color(0xFFF5B942)
+    val GoldPale = Color(0xFFFFF6E3)
+
+    val Red = Color(0xFFF5535D)
+
+    fun subjectColor(subject: String): Color = when {
+        subject.contains("英语") -> Blue
+        subject.contains("865") -> Purple
+        subject.contains("342") || subject.contains("农") -> Mint
+        subject.contains("政治") -> Pink
+        else -> Blue
+    }
+
+    fun subjectGradient(subject: String): List<Color> = when {
+        subject.contains("英语") -> listOf(BlueLight, Blue)
+        subject.contains("865") -> listOf(PurpleLight, Purple)
+        subject.contains("342") || subject.contains("农") -> listOf(MintLight, Mint)
+        subject.contains("政治") -> listOf(PinkLight, Pink)
+        else -> listOf(BlueLight, Blue)
     }
 }
 
@@ -51,13 +69,15 @@ private val LightColors = lightColorScheme(
     secondary = Harmony.Pink,
     onSecondary = Color.White,
     secondaryContainer = Harmony.PinkPale,
+    onSecondaryContainer = Harmony.Pink,
+    tertiary = Harmony.Purple,
     background = Harmony.Bg,
     onBackground = Harmony.Ink,
     surface = Harmony.Card,
     onSurface = Harmony.Ink,
-    surfaceVariant = Harmony.Bg,
+    surfaceVariant = Harmony.BluePale,
     onSurfaceVariant = Harmony.Ink2,
-    outline = Harmony.Line,
+    outline = Color(0xFFE4E0F2),
     error = Harmony.Red
 )
 
@@ -72,8 +92,8 @@ private val DarkColors = darkColorScheme(
 )
 
 private val AppShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
     large = RoundedCornerShape(24.dp)
 )
 

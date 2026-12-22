@@ -7,10 +7,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -22,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -32,17 +34,28 @@ import com.example.studybuddy.viewmodel.StudyViewModel
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
-private val tabs = listOf(
+private val learnerTabs = listOf(
     Tab("today", "今日", Icons.Filled.Home),
     Tab("plan", "计划", Icons.Filled.DateRange),
     Tab("focus", "专注", Icons.Filled.AutoAwesome),
-    Tab("review", "复习", Icons.Filled.CheckCircle),
-    Tab("me", "我的", Icons.Filled.Person)
+    Tab("progress", "学习进度", Icons.Filled.BarChart),
+    Tab("me", "成就积分", Icons.Filled.EmojiEvents)
+)
+
+private val supervisorTabs = listOf(
+    Tab("sup", "总览", Icons.Filled.Insights),
+    Tab("today", "今日", Icons.Filled.Home),
+    Tab("plan", "计划", Icons.Filled.DateRange),
+    Tab("focus", "专注", Icons.Filled.AutoAwesome),
+    Tab("progress", "学习进度", Icons.Filled.BarChart),
+    Tab("me", "成就积分", Icons.Filled.EmojiEvents)
 )
 
 @Composable
 fun MainScreen(vm: StudyViewModel) {
     val navController = rememberNavController()
+    val settings by vm.settings.collectAsState()
+    val tabs = if (settings.isSupervisor) supervisorTabs else learnerTabs
 
     Scaffold(
         containerColor = Harmony.Bg,
@@ -57,13 +70,13 @@ fun MainScreen(vm: StudyViewModel) {
                     val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
                     NavigationBarItem(
                         icon = { Icon(tab.icon, contentDescription = tab.label) },
-                        label = { Text(tab.label) },
+                        label = { Text(tab.label, fontSize = 10.sp) },
                         selected = selected,
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = Harmony.Blue,
                             selectedTextColor = Harmony.Blue,
-                            unselectedIconColor = Harmony.Ink3,
-                            unselectedTextColor = Harmony.Ink3,
+                            unselectedIconColor = Harmony.Ink2,
+                            unselectedTextColor = Harmony.Ink2,
                             indicatorColor = Harmony.BluePale
                         ),
                         onClick = {
@@ -101,10 +114,11 @@ fun MainScreen(vm: StudyViewModel) {
                     slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(200))
             }
         ) {
+            composable("sup") { SupervisorScreen(vm) }
             composable("today") { TodayScreen(vm, onGoFocus = { navController.navigate("focus") }) }
-            composable("plan") { PlanScreen(vm) }
+            composable("plan") { PlanScreen(vm, onGoFocus = { navController.navigate("focus") }) }
             composable("focus") { FocusScreen(vm) }
-            composable("review") { ReviewScreen(vm) }
+            composable("progress") { ProgressScreen(vm) }
             composable("me") { MeScreen(vm) }
         }
     }

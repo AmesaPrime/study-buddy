@@ -1,0 +1,24 @@
+{
+  "subject": "政治",
+  "source": "通用模板(全国统考,内容固定)",
+  "note": "按阶段推进:基础期看课+1000题,强化期二刷,冲刺期时政+真题,12月肖四肖八。资料可改。",
+  "settings": {
+    "course": "徐涛强化课/核心考案(可改)",
+    "questionBook": "肖秀荣1000题(可改)",
+    "dailyMinutes": 90
+  },
+  "phases": [
+    {"name": "基础期", "months": "现在-2026.4", "taskTypes": ["看课1章", "1000题对应章节", "画思维导图"], "dailyMinutes": 60},
+    {"name": "强化期", "months": "2026.5-8", "taskTypes": ["二刷1000题错题", "梳理知识框架", "背核心考点"], "dailyMinutes": 90},
+    {"name": "冲刺期", "months": "2026.9-11", "taskTypes": ["时政", "近10年真题选择", "背高频考点"], "dailyMinutes": 120},
+    {"name": "模考期", "months": "2026.12", "taskTypes": ["肖四分析题背诵", "肖八选择", "每周1次模考"], "dailyMinutes": 150}
+  ],
+  "modules": ["马原", "毛中特", "史纲", "思修", "时政"],
+  "taskTemplates": [
+    {"id": "pol-course", "name": "看课/看书", "unit": "章", "defaultQty": 1, "verify": "拍照", "review": [1, 7]},
+    {"id": "pol-1000", "name": "刷1000题", "unit": "题", "defaultQty": 30, "verify": "百分比", "review": [1, 3, 7]},
+    {"id": "pol-recite", "name": "背诵知识点", "unit": "条", "defaultQty": 5, "verify": "拍照+填空卡", "review": [1, 2, 4, 7, 15]},
+    {"id": "pol-xiao4", "name": "肖四肖八", "unit": "套", "defaultQty": 1, "verify": "百分比", "review": [2, 7]},
+    {"id": "pol-mock", "name": "真题/模考", "unit": "套", "defaultQty": 1, "verify": "百分比", "review": [1, 7]}
+  ]
+}

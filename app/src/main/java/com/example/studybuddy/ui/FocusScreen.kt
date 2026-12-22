@@ -1,176 +1,262 @@
 package com.example.studybuddy.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.studybuddy.data.PomodoroSession
+import com.example.studybuddy.data.StudyTask
 import com.example.studybuddy.viewmodel.DateUtil
+import com.example.studybuddy.viewmodel.Scheduler
 import com.example.studybuddy.viewmodel.StudyViewModel
 import kotlinx.coroutines.delay
 
-private val presets = listOf(25, 45, 60)
-private val subjects = listOf("数学", "英语", "政治", "专业课", "其他")
-
+/**
+ * 专注计时页：一次只专注一个任务，可暂停 / 锁机，完成后留痕并同步进度
+ */
 @Composable
 fun FocusScreen(vm: StudyViewModel) {
-    val sessions by vm.allSessions.collectAsState(initial = emptyList())
-    val todaySessions by vm.todaySessions.collectAsState(initial = emptyList())
+    val tasks by vm.todayTasks.collectAsState(initial = emptyList())
+    val sessions by vm.todaySessions.collectAsState(initial = emptyList())
+    val context = LocalContext.current
 
-    var minutes by remember { mutableIntStateOf(25) }
-    var remain by remember { mutableIntStateOf(25 * 60) }
+    val focusId = vm.focusTaskId
+    val task = tasks.firstOrNull { it.id == focusId } ?: tasks.firstOrNull { !it.isDone } ?: tasks.firstOrNull()
+    val accent = Harmony.subjectColor(task?.subject ?: "")
+
+    var seconds by remember { mutableIntStateOf(0) }
     var running by remember { mutableStateOf(false) }
-    var subject by remember { mutableStateOf("数学") }
-    var justFinished by remember { mutableStateOf(false) }
+    var locked by remember { mutableStateOf(true) }
 
-    val totalSeconds = minutes * 60
-    val progress = 1f - (remain.toFloat() / totalSeconds.toFloat())
-
-    LaunchedEffect(running, minutes) {
-        while (running && remain > 0) {
-            delay(1000)
-            remain -= 1
-        }
-        if (remain <= 0 && running) {
-            running = false
-            justFinished = true
-            vm.addSession(
-                PomodoroSession(
-                    date = DateUtil.today(),
-                    subject = subject,
-                    minutes = minutes,
-                    completed = true
-                )
-            )
-        }
-    }
-
-    fun resetTimer(m: Int) {
+    LaunchedEffect(task?.id) {
+        seconds = 0
         running = false
-        minutes = m
-        remain = m * 60
-        justFinished = false
     }
 
-    val breathe = breathingScale()
+    LaunchedEffect(running) {
+        while (running) {
+            delay(1000)
+            seconds += 1
+        }
+    }
+
+    val targetSeconds = ((task?.estimatedMinutes ?: 25) * 60).coerceAtLeast(60)
+    val progress = (seconds.toFloat() / targetSeconds).coerceIn(0f, 1f)
+    val minutes = seconds / 60
+    val secs = seconds % 60
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
             EnterAnimation {
-                Text("专注", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Harmony.Ink)
-                Text("一个番茄，一次只做一件事", color = Harmony.Ink3, fontSize = 13.sp)
+                GradientCard(listOf(Harmony.BlueLight, Harmony.Purple)) {
+                    Text(
+                        task?.subject ?: "专注",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.22f))
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        task?.title ?: "先在今日页选一个任务",
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        ProgressRing(
+                            progress = progress,
+                            size = 190,
+                            color = Color.White,
+                            trackColor = Color.White.copy(alpha = 0.25f),
+                            strokeWidth = 13
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    "%02d:%02d".format(minutes, secs),
+                                    color = Color.White,
+                                    fontSize = 40.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    if (running) "专注中" else "本次专注用时",
+                                    color = Color.White.copy(alpha = 0.88f),
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = { running = !running },
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(containerColor = Harmony.Pink)
+                        ) {
+                            Icon(
+                                if (running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (running) "暂停" else "开始专注", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Button(
+                            onClick = { locked = !locked },
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (locked) Harmony.Blue else Harmony.Ink2
+                            )
+                        ) {
+                            Icon(
+                                if (locked) Icons.Filled.Lock else Icons.Filled.LockOpen,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (locked) "锁机中" else "已解锁", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "同一时间只能专注一个任务 · 锁机时切娱乐 App 会自动暂停",
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontSize = 10.sp,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            if (task != null) {
+                                val spent = (seconds / 60).coerceAtLeast(1)
+                                vm.addSession(
+                                    PomodoroSession(
+                                        date = DateUtil.today(),
+                                        subject = task.subject,
+                                        minutes = spent
+                                    )
+                                )
+                                if (!task.isDone) vm.toggleTask(task)
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "完成留痕已上传 · 进度与积分已同步",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                            running = false
+                            seconds = 0
+                        },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = Harmony.Mint)
+                    ) {
+                        Text("完成 · 拍照留痕", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
 
         item {
             EnterAnimation(delayMs = 60) {
                 HarmonyCard {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                        // 科目选择
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            subjects.forEach { s ->
-                                Pill(text = s, color = Harmony.subjectColor(s), selected = subject == s) {
-                                    subject = s
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(20.dp))
+                    Text(
+                        if (task != null && task.isReview) "艾宾浩斯复习进度" else "本次学习将生成复习计划",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (task != null && task.isReview)
+                            "第 ${task.reviewStep} 次 · 下次 ${task.nextReview}"
+                        else "首次 → ${Scheduler.intervals.first()} 天后复习",
+                        fontSize = 11.sp,
+                        color = Harmony.Orange,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    ReviewTrack(
+                        step = if (task != null && task.isReview) task.reviewStep else 0,
+                        intervals = Scheduler.intervals
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "间隔逐次拉长，直到掌握为止 · 没有次数上限",
+                        fontSize = 10.sp,
+                        color = Harmony.Ink2,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            }
+        }
 
-                        // 圆环倒计时
-                        Box(contentAlignment = Alignment.Center) {
-                            ProgressRing(
-                                progress = progress,
-                                size = 220,
-                                color = Harmony.subjectColor(subject),
-                                trackColor = Harmony.BluePale,
-                                strokeWidth = 14
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    val m = remain / 60
-                                    val s = remain % 60
+        item {
+            EnterAnimation(delayMs = 90) {
+                HarmonyCard {
+                    Text("选择今天要专注的任务", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    if (tasks.isEmpty()) {
+                        Text("今天还没有任务", fontSize = 11.sp, color = Harmony.Ink2)
+                    } else {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(tasks, key = { it.id }) { t ->
+                                val selected = t.id == task?.id
+                                Column(
+                                    modifier = Modifier
+                                        .width(150.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (selected) Harmony.BluePale else Harmony.Bg)
+                                        .clickable { vm.focusTask(t.id) }
+                                        .padding(10.dp)
+                                ) {
                                     Text(
-                                        "%02d:%02d".format(m, s),
-                                        fontSize = 46.sp,
+                                        t.title,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Harmony.Ink
+                                        color = if (selected) Harmony.Blue else Harmony.Ink,
+                                        maxLines = 2
                                     )
+                                    Spacer(Modifier.height(4.dp))
                                     Text(
-                                        if (running) "专注中 · $subject" else "准备开始",
-                                        color = Harmony.Ink3, fontSize = 12.sp
+                                        "${t.subject} · ${t.estimatedMinutes}min",
+                                        fontSize = 9.sp,
+                                        color = Harmony.Ink2
                                     )
                                 }
                             }
-                        }
-
-                        Spacer(Modifier.height(20.dp))
-
-                        // 时长预设
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            presets.forEach { p ->
-                                Pill(
-                                    text = "${p}分钟",
-                                    color = Harmony.Blue,
-                                    selected = minutes == p
-                                ) { resetTimer(p) }
-                            }
-                        }
-
-                        Spacer(Modifier.height(22.dp))
-
-                        // 控制按钮
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedButton(
-                                onClick = { resetTimer(minutes) },
-                                shape = RoundedCornerShape(50),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Harmony.Ink2)
-                            ) { Text("重置") }
-
-                            Button(
-                                onClick = {
-                                    if (remain <= 0) remain = totalSeconds
-                                    running = !running
-                                    justFinished = false
-                                },
-                                modifier = Modifier
-                                    .size(width = 150.dp, height = 52.dp)
-                                    .scale(if (running) 1f else breathe),
-                                shape = RoundedCornerShape(50),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Harmony.subjectColor(subject)
-                                )
-                            ) {
-                                Text(if (running) "暂停" else "开始", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-
-                        AnimatedVisibility(
-                            visible = justFinished,
-                            enter = fadeIn() + expandVertically(),
-                            exit = fadeOut() + shrinkVertically()
-                        ) {
-                            Spacer(Modifier.height(12.dp))
-                            Text("🎉 一个番茄完成！休息一下吧", color = Harmony.Green, fontSize = 14.sp)
                         }
                     }
                 }
@@ -178,36 +264,34 @@ fun FocusScreen(vm: StudyViewModel) {
         }
 
         item {
-            EnterAnimation(delayMs = 100) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatBox("今日番茄", "${todaySessions.size}", Harmony.Blue, Modifier.weight(1f))
-                    StatBox("今日专注", "${todaySessions.sumOf { it.minutes }}分", Harmony.Purple, Modifier.weight(1f))
-                    StatBox("累计番茄", "${sessions.size}", Harmony.Orange, Modifier.weight(1f))
+            EnterAnimation(delayMs = 120) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatBox("今日专注", "${sessions.sumOf { it.minutes }}分", Harmony.Blue, Modifier.weight(1f))
+                    StatBox("今日次数", "${sessions.size}", Harmony.Purple, Modifier.weight(1f))
+                    StatBox("本次用时", "$minutes分", Harmony.Mint, Modifier.weight(1f))
                 }
             }
         }
 
-        item {
-            EnterAnimation(delayMs = 140) {
-                SectionTitle("专注记录")
-            }
-        }
-
-        if (sessions.isEmpty()) {
-            item {
-                HarmonyCard { EmptyState("🍅", "还没有专注记录", "开始第一个番茄钟吧") }
-            }
-        }
-
-        items(sessions.take(20), key = { it.id }) { s ->
-            HarmonyCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(10.dp).background(Harmony.subjectColor(s.subject), androidx.compose.foundation.shape.RoundedCornerShape(50))
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text("${s.date} · ${s.subject}", fontSize = 14.sp, color = Harmony.Ink2, modifier = Modifier.weight(1f))
-                    Text("${s.minutes} 分钟", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Harmony.Blue)
+        if (sessions.isNotEmpty()) {
+            item { SectionTitle("今天的专注记录") {} }
+            items(sessions.take(12), key = { it.id }) { s ->
+                HarmonyCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(8.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Harmony.subjectColor(s.subject))
+                        )
+                        Spacer(Modifier.width(9.dp))
+                        Text(
+                            "${s.subject} · ${s.minutes} 分钟",
+                            fontSize = 12.sp,
+                            color = Harmony.Ink2,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }

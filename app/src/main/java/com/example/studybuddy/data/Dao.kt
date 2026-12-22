@@ -11,15 +11,21 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface StudyDao {
 
-    // 任务
+    // ---------- 任务 ----------
     @Query("SELECT * FROM tasks WHERE date = :date ORDER BY sortOrder, id")
     fun tasksOn(date: String): Flow<List<StudyTask>>
+
+    @Query("SELECT * FROM tasks WHERE date BETWEEN :from AND :to ORDER BY date, sortOrder, id")
+    fun tasksBetween(from: String, to: String): Flow<List<StudyTask>>
 
     @Query("SELECT * FROM tasks ORDER BY date DESC, id")
     fun allTasks(): Flow<List<StudyTask>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertTask(task: StudyTask)
+    suspend fun insertTask(task: StudyTask): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTasks(tasks: List<StudyTask>)
 
     @Update
     suspend fun updateTask(task: StudyTask)
@@ -27,12 +33,122 @@ interface StudyDao {
     @Delete
     suspend fun deleteTask(task: StudyTask)
 
-    // 复习
+    @Query("SELECT COUNT(*) FROM tasks")
+    suspend fun taskCount(): Int
+
+    @Query("SELECT COUNT(*) FROM categories")
+    suspend fun categoryCount(): Int
+
+    @Query("SELECT * FROM tasks WHERE date = :date ORDER BY sortOrder, id")
+    suspend fun tasksOnNow(date: String): List<StudyTask>
+
+    @Query("SELECT * FROM tasks WHERE date BETWEEN :from AND :to ORDER BY date, sortOrder, id")
+    suspend fun tasksBetweenNow(from: String, to: String): List<StudyTask>
+
+    // ---------- 学习种类 ----------
+    @Query("SELECT * FROM categories ORDER BY sortOrder, id")
+    fun allCategories(): Flow<List<StudyCategory>>
+
+    @Query("SELECT * FROM categories ORDER BY sortOrder, id")
+    suspend fun allCategoriesNow(): List<StudyCategory>
+
+    @Query("SELECT * FROM categories WHERE id = :id")
+    suspend fun categoryById(id: String): StudyCategory?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCategory(category: StudyCategory)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCategories(categories: List<StudyCategory>)
+
+    @Update
+    suspend fun updateCategory(category: StudyCategory)
+
+    @Delete
+    suspend fun deleteCategory(category: StudyCategory)
+
+    // ---------- 计划 ----------
+    @Query("SELECT * FROM plans WHERE type = :type ORDER BY sortOrder, id")
+    fun plansOfType(type: String): Flow<List<PlanStage>>
+
+    @Query("SELECT * FROM plans ORDER BY sortOrder, id")
+    fun allPlans(): Flow<List<PlanStage>>
+
+    @Query("SELECT * FROM plans WHERE id = :id")
+    suspend fun planById(id: String): PlanStage?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPlan(plan: PlanStage)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPlans(plans: List<PlanStage>)
+
+    @Update
+    suspend fun updatePlan(plan: PlanStage)
+
+    @Query("DELETE FROM plans WHERE id = :id")
+    suspend fun deletePlanById(id: String)
+
+    // ---------- 月度目标 ----------
+    @Query("SELECT * FROM plan_goals WHERE planId = :planId")
+    suspend fun goalsOfPlan(planId: String): List<PlanGoal>
+
+    @Query("SELECT * FROM plan_goals WHERE categoryId = :categoryId")
+    suspend fun goalsOfCategory(categoryId: String): List<PlanGoal>
+
+    @Query("SELECT * FROM plan_goals")
+    fun allGoals(): Flow<List<PlanGoal>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGoal(goal: PlanGoal)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGoals(goals: List<PlanGoal>)
+
+    @Update
+    suspend fun updateGoal(goal: PlanGoal)
+
+    // ---------- 里程碑 ----------
+    @Query("SELECT * FROM milestones ORDER BY sortOrder, id")
+    fun allMilestones(): Flow<List<Milestone>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMilestone(m: Milestone)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMilestones(list: List<Milestone>)
+
+    @Update
+    suspend fun updateMilestone(m: Milestone)
+
+    @Delete
+    suspend fun deleteMilestone(m: Milestone)
+
+    // ---------- 奖品 ----------
+    @Query("SELECT * FROM rewards ORDER BY sortOrder, id")
+    fun allRewards(): Flow<List<Reward>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertReward(r: Reward)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRewards(list: List<Reward>)
+
+    @Update
+    suspend fun updateReward(r: Reward)
+
+    @Delete
+    suspend fun deleteReward(r: Reward)
+
+    // ---------- 复习 ----------
     @Query("SELECT * FROM review_items WHERE dueDate <= :today ORDER BY dueDate, id")
     fun dueReviews(today: String): Flow<List<ReviewItem>>
 
     @Query("SELECT * FROM review_items ORDER BY dueDate, id")
     fun allReviews(): Flow<List<ReviewItem>>
+
+    @Query("SELECT COUNT(*) FROM review_items")
+    suspend fun reviewCount(): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertReview(item: ReviewItem)
@@ -43,17 +159,20 @@ interface StudyDao {
     @Delete
     suspend fun deleteReview(item: ReviewItem)
 
-    // 打卡
+    // ---------- 打卡 ----------
     @Query("SELECT * FROM checkins WHERE date = :date")
     fun checkInOn(date: String): Flow<List<CheckIn>>
 
     @Query("SELECT * FROM checkins ORDER BY date DESC")
     fun allCheckIns(): Flow<List<CheckIn>>
 
+    @Query("SELECT COUNT(*) FROM checkins")
+    suspend fun checkInCount(): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCheckIn(checkIn: CheckIn)
 
-    // 番茄专注
+    // ---------- 番茄专注 ----------
     @Query("SELECT * FROM pomodoro_sessions WHERE date = :date ORDER BY timestamp DESC")
     fun sessionsOn(date: String): Flow<List<PomodoroSession>>
 
@@ -66,7 +185,7 @@ interface StudyDao {
     @Delete
     suspend fun deleteSession(session: PomodoroSession)
 
-    // 契约
+    // ---------- 契约 ----------
     @Query("SELECT * FROM contracts WHERE isActive = 1 ORDER BY id DESC LIMIT 1")
     fun activeContract(): Flow<StudyContract?>
 
@@ -79,9 +198,12 @@ interface StudyDao {
     @Update
     suspend fun updateContract(contract: StudyContract)
 
-    // 设置
+    // ---------- 设置 ----------
     @Query("SELECT * FROM settings WHERE id = 1")
     fun setting(): Flow<ExamSetting?>
+
+    @Query("SELECT * FROM settings WHERE id = 1")
+    suspend fun settingOnce(): ExamSetting?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveSetting(setting: ExamSetting)

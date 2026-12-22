@@ -3,7 +3,7 @@ package com.example.studybuddy.data
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-// 学习任务
+// 学习任务（与计划、进度、复习共用一张表）
 @Entity(tableName = "tasks")
 data class StudyTask(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -13,6 +13,72 @@ data class StudyTask(
     val estimatedMinutes: Int = 0,
     val actualMinutes: Int = 0,
     val isDone: Boolean = false,
+    val sortOrder: Int = 0,
+    // 新增（迁移 2→3）
+    val categoryId: String = "",
+    val difficulty: Int = 2,
+    val isReview: Boolean = false,
+    val reviewStep: Int = 0,
+    val nextReview: String = ""
+)
+
+// 学习种类（进度条）
+@Entity(tableName = "categories")
+data class StudyCategory(
+    @PrimaryKey val id: String,
+    val subject: String,
+    val name: String,
+    val doneCount: Int = 0,
+    val totalCount: Int = 1,
+    val unit: String = "项",
+    val note: String = "",
+    val sortOrder: Int = 0
+)
+
+// 计划层级：月（航道）/ 周（总结）/ 日（执行）
+@Entity(tableName = "plans")
+data class PlanStage(
+    @PrimaryKey val id: String,
+    val type: String,          // month | week | day
+    val parentId: String = "", // 周指向月
+    val title: String,
+    val range: String = "",
+    val focus: String = "",
+    val sortOrder: Int = 0
+)
+
+// 月度目标：绑定一个学习种类
+@Entity(tableName = "plan_goals")
+data class PlanGoal(
+    @PrimaryKey val id: String,  // planId:categoryId
+    val planId: String,
+    val categoryId: String,
+    val target: Int,
+    val done: Int = 0
+)
+
+// 成长里程碑
+@Entity(tableName = "milestones")
+data class Milestone(
+    @PrimaryKey val id: String,
+    val name: String,
+    val current: Int,
+    val target: Int,
+    val icon: String = "⭐",   // emoji 或 img:开头的图片 URI
+    val color: String = "#FFB0D1",
+    val sortOrder: Int = 0
+)
+
+// 积分兑换奖品
+@Entity(tableName = "rewards")
+data class Reward(
+    @PrimaryKey val id: String,
+    val name: String,
+    val description: String = "",
+    val cost: Int,
+    val icon: String = "🎁",
+    val color: String = "#FFE0EE",
+    val isRedeemed: Boolean = false,
     val sortOrder: Int = 0
 )
 
@@ -52,7 +118,7 @@ data class PomodoroSession(
     val timestamp: Long = System.currentTimeMillis()
 )
 
-// 学习契约（本地版：自我承诺 + 履约记录）
+// 学习契约
 @Entity(tableName = "contracts")
 data class StudyContract(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -64,12 +130,17 @@ data class StudyContract(
     val isActive: Boolean = true
 )
 
-// 备考设置
+// 备考设置（含积分与角色）
 @Entity(tableName = "settings")
 data class ExamSetting(
     @PrimaryKey val id: Int = 1,
     val targetSchool: String = "",
     val examDate: String = "",
     val targetScore: Int = 0,
-    val dailyGoalMinutes: Int = 180
+    val dailyGoalMinutes: Int = 180,
+    // 新增（迁移 2→3）
+    val points: Int = 1280,
+    val isSupervisor: Boolean = false,
+    val loadGrowth: Int = 8,
+    val targetTaskCount: Int = 6
 )
