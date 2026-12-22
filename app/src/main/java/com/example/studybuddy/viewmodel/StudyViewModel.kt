@@ -21,6 +21,7 @@ import com.example.studybuddy.data.StudyContract
 import com.example.studybuddy.data.StudyTask
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
@@ -80,6 +81,7 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- 首次启动写入内容库 ----------------
     private suspend fun seedIfNeeded() {
+        val today = DateUtil.today()
         val hasCategories = dao.categoryCount() > 0
         if (!hasCategories) {
             dao.insertCategories(SeedData.categories)
@@ -89,7 +91,6 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
             dao.insertRewards(SeedData.rewards)
         }
         if (dao.taskCount() == 0) {
-            val today = DateUtil.today()
             val monday = DateUtil.mondayOf(today)
             val dates = (0 until 28).map { DateUtil.addDays(monday, it) }
             dao.insertTasks(SeedData.buildWeekTasks(dates, today))

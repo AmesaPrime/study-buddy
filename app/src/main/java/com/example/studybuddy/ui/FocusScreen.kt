@@ -268,7 +268,7 @@ fun FocusScreen(vm: StudyViewModel) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatBox("今日专注", "${sessions.sumOf { it.minutes }}分", Harmony.Blue, Modifier.weight(1f))
                     StatBox("今日次数", "${sessions.size}", Harmony.Purple, Modifier.weight(1f))
-                    StatBox("本次用时", "$minutes分", Harmony.Mint, Modifier.weight(1f))
+                    StatBox("本次用时", "${minutes}分", Harmony.Mint, Modifier.weight(1f))
                 }
             }
         }

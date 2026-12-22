@@ -34,7 +34,8 @@ fun TodayScreen(vm: StudyViewModel, onGoFocus: () -> Unit) {
     val context = LocalContext.current
     var editingTask by remember { mutableStateOf<StudyTask?>(null) }
 
-    val daysLeft = settings.examDate.takeIf { it.isNotBlank() }?.let { DateUtil.daysUntil(it)?.toInt() }
+    val examDate = settings.examDate
+    val daysLeft = if (examDate.isNotBlank()) DateUtil.daysUntil(examDate)?.toInt() else null
     val doneCount = tasks.count { it.isDone }
     val progress = if (tasks.isEmpty()) 0f else doneCount.toFloat() / tasks.size
     val focusMinutes = sessions.sumOf { it.minutes } + checkIns.sumOf { it.totalMinutes }

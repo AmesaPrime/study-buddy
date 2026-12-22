@@ -258,7 +258,7 @@ fun PlanScreen(vm: StudyViewModel, onGoFocus: () -> Unit = {}) {
         }
     }
     editingTask?.let { task ->
-        editTaskDialog(context, vm, task)
+        editTaskDialog(context, vm, task) { editingTask = null }
     }
 }
 

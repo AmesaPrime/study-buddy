@@ -44,6 +44,12 @@ object Harmony {
 
     val Red = Color(0xFFF5535D)
 
+    // 旧版主题里的别名，保留以兼容可能残留的旧文件
+    val Ink3 = Color(0xFF9491B4)
+    val Green = Color(0xFF3FC5A4)
+    val GreenPale = Color(0xFFE6F8F2)
+    val Line = Color(0xFFE4E0F2)
+
     fun subjectColor(subject: String): Color = when {
         subject.contains("英语") -> Blue
         subject.contains("865") -> Purple

@@ -152,6 +152,39 @@ fun StatBox(label: String, value: String, color: Color, modifier: Modifier = Mod
 }
 
 @Composable
+fun Heatmap(minutesByDate: Map<String, Int>, modifier: Modifier = Modifier) {
+    val days = remember { DateUtil.lastDays(35) }
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        for (col in 0 until 5) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (row in 0 until 7) {
+                    val idx = col * 7 + row
+                    if (idx < days.size) {
+                        val m = minutesByDate[days[idx]] ?: 0
+                        val c = when {
+                            m >= 180 -> Harmony.Blue
+                            m >= 90 -> Harmony.BlueLight
+                            m >= 30 -> Harmony.Blue.copy(alpha = 0.45f)
+                            m > 0 -> Harmony.Blue.copy(alpha = 0.20f)
+                            else -> Harmony.Line
+                        }
+                        Box(
+                            Modifier
+                                .size(15.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(c)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun EmptyState(emoji: String, text: String, hint: String = "") {
     Column(
         modifier = Modifier.fillMaxWidth().padding(28.dp),
