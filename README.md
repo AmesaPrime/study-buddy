@@ -88,6 +88,7 @@ v0.3 首次启动会自动写入内容库：17 个学习种类、5 个月航道�
 - **报 `Plugin [id: 'com.google.devtools.ksp' ...] was not found`**：Gradle 把上一次网络失败缓存成了「模块缺失」。新版 workflow 已改成失败后自动加 `--refresh-dependencies` 重试 3 次；也可以在 Actions 页面点 **Re-run all jobs** 手动重跑
 - **报 `429 Too Many Requests` / `Could not resolve`**：Maven Central 限流。`settings.gradle.kts` 已配置阿里云 + 腾讯云镜像，重跑即可
 - **报 `Skipped due to earlier error` / `Could not download xxx.jar`**：下载依赖时网络抽风。新版 workflow 会自动重试 5 次（失败后强制 `--refresh-dependencies` 刷新缓存并放宽 HTTP 超时），一般点一次 Run workflow 就过了
+- **一直卡在 `error_prone_annotations` / `j2objc-annotations` 下载失败**：新版 `build.gradle.kts` 已排除这两个纯注解 jar（它们是 Guava 的编译期注解，运行不需要），上传根目录的 `build.gradle.kts` 即可绕过
 - **重要**：报错时请确认仓库里的 `.github/workflows/build.yml` 是最新版（日志里出现 `构建尝试 1/5` 才说明新版生效）；旧版只有一条 `gradle assembleDebug`，没有自动重试
 
 - **Actions 显示红色叉号**：截图报错发给我，是代码问题，我来修
