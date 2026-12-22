@@ -85,6 +85,9 @@ v0.3 首次启动会自动写入内容库：17 个学习种类、5 个月航道�
 
 ## 常见问题
 
+- **报 `Plugin [id: 'com.google.devtools.ksp' ...] was not found`**：Gradle 把上一次网络失败缓存成了「模块缺失」。新版 workflow 已改成失败后自动加 `--refresh-dependencies` 重试 3 次；也可以在 Actions 页面点 **Re-run all jobs** 手动重跑
+- **报 `429 Too Many Requests` / `Could not resolve`**：Maven Central 限流。`settings.gradle.kts` 已配置阿里云 + 腾讯云镜像，重跑即可
+
 - **Actions 显示红色叉号**：截图报错发给我，是代码问题，我来修
 - **找不到 Artifacts**：确认编译是绿色对勾状态，红色/黄色都没有产物
 - **手机装不上**：检查有没有给"文件管理"开"安装未知应用"权限；华为/小米可能要临时关掉"纯净模式"
