@@ -738,15 +738,21 @@ private fun RateButton(
     }
 }
 
-/** 读取本地文件图片（留痕照片） */
+/** 读取留痕照片：兼容 dataURL（云同步）与本地文件路径（历史数据） */
 @Composable
 fun rememberFileImage(path: String): ImageBitmap? {
     var bitmap by remember(path) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(path) {
         bitmap = withContext(Dispatchers.IO) {
             try {
-                val file = File(path)
-                if (file.exists()) BitmapFactory.decodeFile(path)?.asImageBitmap() else null
+                if (path.startsWith("data:image")) {
+                    val b64 = path.substringAfter(",", "")
+                    val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                } else {
+                    val file = File(path)
+                    if (file.exists()) BitmapFactory.decodeFile(path)?.asImageBitmap() else null
+                }
             } catch (e: Exception) {
                 null
             }

@@ -39,6 +39,9 @@ interface StudyDao {
     @Query("SELECT COUNT(*) FROM categories")
     suspend fun categoryCount(): Int
 
+    @Query("SELECT * FROM tasks WHERE id = :id")
+    suspend fun taskById(id: Long): StudyTask?
+
     @Query("SELECT * FROM tasks WHERE date = :date ORDER BY sortOrder, id")
     suspend fun tasksOnNow(date: String): List<StudyTask>
 
@@ -220,4 +223,68 @@ interface StudyDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveSetting(setting: ExamSetting)
+
+    // ---------- 云同步：全量读取与重建 ----------
+    @Query("SELECT * FROM tasks ORDER BY id")
+    suspend fun allTasksNow(): List<StudyTask>
+
+    @Query("SELECT * FROM plans ORDER BY id")
+    suspend fun allPlansNow(): List<PlanStage>
+
+    @Query("SELECT * FROM plan_goals ORDER BY id")
+    suspend fun allGoalsNow(): List<PlanGoal>
+
+    @Query("SELECT * FROM milestones ORDER BY id")
+    suspend fun allMilestonesNow(): List<Milestone>
+
+    @Query("SELECT * FROM rewards ORDER BY id")
+    suspend fun allRewardsNow(): List<Reward>
+
+    @Query("SELECT * FROM review_items ORDER BY id")
+    suspend fun allReviewsNow(): List<ReviewItem>
+
+    @Query("SELECT * FROM checkins ORDER BY id")
+    suspend fun allCheckInsNow(): List<CheckIn>
+
+    @Query("SELECT * FROM pomodoro_sessions ORDER BY id")
+    suspend fun allSessionsNow(): List<PomodoroSession>
+
+    @Query("SELECT * FROM contracts ORDER BY id")
+    suspend fun allContractsNow(): List<StudyContract>
+
+    @Query("SELECT * FROM proof_shots ORDER BY id")
+    suspend fun allProofsNow(): List<ProofShot>
+
+    @Query("DELETE FROM tasks")
+    suspend fun clearTasks()
+
+    @Query("DELETE FROM categories")
+    suspend fun clearCategories()
+
+    @Query("DELETE FROM plans")
+    suspend fun clearPlans()
+
+    @Query("DELETE FROM plan_goals")
+    suspend fun clearGoals()
+
+    @Query("DELETE FROM milestones")
+    suspend fun clearMilestones()
+
+    @Query("DELETE FROM rewards")
+    suspend fun clearRewards()
+
+    @Query("DELETE FROM review_items")
+    suspend fun clearReviews()
+
+    @Query("DELETE FROM checkins")
+    suspend fun clearCheckIns()
+
+    @Query("DELETE FROM pomodoro_sessions")
+    suspend fun clearSessions()
+
+    @Query("DELETE FROM contracts")
+    suspend fun clearContracts()
+
+    @Query("DELETE FROM proof_shots")
+    suspend fun clearProofs()
 }

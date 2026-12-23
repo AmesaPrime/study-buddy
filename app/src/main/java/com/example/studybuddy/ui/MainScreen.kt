@@ -44,8 +44,15 @@ import com.example.studybuddy.viewmodel.StudyViewModel
 import kotlinx.coroutines.delay
 
 @Composable
-private fun RowScope.FocusStatusChip(vm: StudyViewModel, onGoFocus: () -> Unit) {
+private fun RowScope.FocusStatusChip(
+    vm: StudyViewModel,
+    onGoFocus: () -> Unit,
+    onGoCloud: () -> Unit
+) {
     var sec by remember { mutableIntStateOf(vm.focusElapsedSec) }
+    var remoteSec by remember { mutableIntStateOf(0) }
+    val sync by vm.cloudStatus.collectAsState()
+    val remote = vm.remoteFocus
     LaunchedEffect(vm.focusRunning) {
         vm.refreshFocusSeconds()
         sec = vm.focusElapsedSec
@@ -55,16 +62,42 @@ private fun RowScope.FocusStatusChip(vm: StudyViewModel, onGoFocus: () -> Unit) 
             sec = vm.focusElapsedSec
         }
     }
+    LaunchedEffect(remote) {
+        val r = remote ?: return@LaunchedEffect
+        while (true) {
+            val extra = if (!r.paused) ((System.currentTimeMillis() - r.ts) / 1000).toInt().coerceAtLeast(0) else 0
+            remoteSec = r.elapsed + extra
+            delay(1000)
+        }
+    }
     val active = vm.focusRunning
-    val text = if (active) "⏱ 专注中 %02d:%02d".format(sec / 60, sec % 60) else "☁️ 跨手机实时同步"
+    val text = when {
+        active -> "⏱ 专注中 %02d:%02d".format(sec / 60, sec % 60)
+        remote != null -> "💗 她正在学「${remote.taskName.take(10)}」%02d:%02d".format(remoteSec / 60, remoteSec % 60)
+        sync.loggedIn -> when (sync.kind) {
+            "ok" -> "☁️ 已同步 · 实时"
+            "sync" -> "☁️ 同步中…"
+            "error" -> "⚠️ 同步异常，点此重试"
+            else -> "☁️ 连接云端…"
+        }
+        else -> "☁️ 未登录 · 点此开启同步"
+    }
+    val color = when {
+        active -> Harmony.Pink
+        remote != null -> Harmony.Purple
+        sync.kind == "error" -> Harmony.Red
+        sync.loggedIn -> Harmony.Mint
+        else -> Harmony.Ink2
+    }
     Text(
         text,
-        color = if (active) Harmony.Pink else Harmony.Ink2,
+        color = color,
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
+        maxLines = 1,
         modifier = Modifier
             .weight(1f)
-            .clickable { if (active) onGoFocus() }
+            .clickable { if (active) onGoFocus() else onGoCloud() }
     )
 }
 
@@ -97,6 +130,7 @@ fun MainScreen(vm: StudyViewModel) {
         containerColor = Harmony.Bg,
         topBar = {
             val navBackStackEntry by navController.currentBackStackEntryAsState()
+            val sync by vm.cloudStatus.collectAsState()
             if (navBackStackEntry?.destination?.route != "cloud") {
                 Row(
                     modifier = Modifier
@@ -105,9 +139,14 @@ fun MainScreen(vm: StudyViewModel) {
                         .padding(horizontal = 12.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FocusStatusChip(vm, onGoFocus = { navController.navigate("focus") })
+                    FocusStatusChip(
+                        vm,
+                        onGoFocus = { navController.navigate("focus") },
+                        onGoCloud = { navController.navigate("cloud") }
+                    )
                     TextButton(onClick = { navController.navigate("cloud") }) {
-                        Text("云同步 →", color = Harmony.Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(if (sync.loggedIn) "同步设置 →" else "登录 →", color = Harmony.Blue,
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -162,7 +201,7 @@ fun MainScreen(vm: StudyViewModel) {
             composable("focus") { FocusScreen(vm) }
             composable("progress") { ProgressScreen(vm) }
             composable("me") { MeScreen(vm) }
-            composable("cloud") { CloudScreen(onBack = { navController.popBackStack() }) }
+            composable("cloud") { CloudScreen(vm, onBack = { navController.popBackStack() }) }
         }
     }
 }

@@ -2,6 +2,7 @@ package com.example.studybuddy.viewmodel
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.util.Base64
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,6 +10,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.studybuddy.data.AppDatabase
 import com.example.studybuddy.data.CheckIn
+import com.example.studybuddy.data.CloudClient
+import com.example.studybuddy.data.CloudSyncStore
 import com.example.studybuddy.data.ExamSetting
 import com.example.studybuddy.data.Milestone
 import com.example.studybuddy.data.PlanGoal
@@ -21,13 +24,19 @@ import com.example.studybuddy.data.SeedData
 import com.example.studybuddy.data.StudyCategory
 import com.example.studybuddy.data.StudyContract
 import com.example.studybuddy.data.StudyTask
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.io.File
-import java.io.FileOutputStream
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 
 class StudyViewModel(app: Application) : AndroidViewModel(app) {
     private val dao = AppDatabase.get(app).dao()
@@ -73,6 +82,7 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
         if (focusRunning) return
         focusAnchorMs = System.currentTimeMillis()
         focusRunning = true
+        schedulePush(silent = true)
     }
 
     fun pauseFocus() {
@@ -80,6 +90,7 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
         focusAccumSec = currentFocusSeconds()
         focusRunning = false
         focusElapsedSec = focusAccumSec
+        schedulePush(silent = true)
     }
 
     fun currentFocusSeconds(): Int {
@@ -96,6 +107,7 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
         focusAccumSec = 0
         focusAnchorMs = 0L
         focusElapsedSec = 0
+        schedulePush(silent = true)
     }
 
     /** 最近一次排程/操作提示 */
@@ -106,13 +118,56 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
     var advice by mutableStateOf<Scheduler.Advice?>(null)
         private set
 
+    // ---------- 原生云同步 ----------
+    val cloudClient: CloudClient = CloudClient(app)
+
+    data class CloudStatus(val kind: String, val text: String, val loggedIn: Boolean, val phone: String = "")
+    private val _cloudStatus = MutableStateFlow(
+        if (cloudClient.isLoggedIn)
+            CloudStatus("sync", "连接云端…", true, cloudClient.loggedInPhone ?: "")
+        else CloudStatus("offline", "未登录 · 仅本机", false)
+    )
+    val cloudStatus: StateFlow<CloudStatus> = _cloudStatus.asStateFlow()
+
+    /** 另一台设备正在专注的实时状态 */
+    data class RemoteFocus(
+        val taskName: String, val subject: String, val elapsed: Int,
+        val paused: Boolean, val running: Boolean, val ts: Long
+    )
+    var remoteFocus by mutableStateOf<RemoteFocus?>(null)
+        private set
+
+    var focusTaskTitle by mutableStateOf("")
+        private set
+    var focusTaskSubject by mutableStateOf("")
+        private set
+
+    private var cloudRowId: Long? = null
+    private var cloudRev: Long = 0
+    @Volatile private var syncReady = false
+    @Volatile private var suppressSync = false
+    @Volatile private var syncing = false
+    @Volatile private var pendingSync = false
+    private var syncTimer: Job? = null
+    private var pollJob: Job? = null
+    private var heartbeatJob: Job? = null
+    private var lastSyncedJson: String = ""
+
     init {
         viewModelScope.launch {
             val saved = dao.settingOnce()
             if (saved != null) _settings.value = saved
+            seedIfNeeded()
+            refreshAdvice()
+            startCloudSync()
         }
-        viewModelScope.launch { seedIfNeeded() }
-        viewModelScope.launch { refreshAdvice() }
+        // 监听全部本地数据表，任何页面写入都会自动触发云端推送
+        viewModelScope.launch {
+            merge(
+                allTasks, allCategories, allPlans, allGoals, allMilestones, allRewards,
+                allReviews, allCheckIns, allSessions, allProofs, allContracts, settings
+            ).collect { onLocalChanged() }
+        }
     }
 
     suspend fun refreshAdvice() {
@@ -163,6 +218,11 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
     fun focusTask(taskId: Long?) {
         if (focusTaskId != taskId) resetFocus()
         focusTaskId = taskId
+        viewModelScope.launch {
+            val t = dao.taskById(taskId ?: -1L)
+            focusTaskTitle = t?.title ?: ""
+            focusTaskSubject = t?.subject ?: ""
+        }
     }
 
     fun addTask(task: StudyTask) = viewModelScope.launch { dao.insertTask(task) }
@@ -231,23 +291,32 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------------- 拍照留痕 ----------------
-    /** 保存一张学习留痕照片到手机内部存储，监督者端能看到 */
+    /** 保存一张学习留痕照片（压缩为 dataURL，可随云同步到另一台手机） */
     fun saveProof(bitmap: Bitmap, taskTitle: String) = viewModelScope.launch {
         try {
-            val dir = File(getApplication<Application>().filesDir, "proofs")
-            if (!dir.exists()) dir.mkdirs()
-            val file = File(dir, "proof_${System.currentTimeMillis()}.jpg")
-            FileOutputStream(file).use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
-            }
+            // 缩放到最长边 480px，JPEG 质量 60，控制单张体积便于云端同步
+            val maxSide = 480
+            val scale = minOf(1f, maxSide.toFloat() / maxOf(bitmap.width, bitmap.height))
+            val small = if (scale < 1f) {
+                Bitmap.createScaledBitmap(
+                    bitmap,
+                    (bitmap.width * scale).toInt().coerceAtLeast(1),
+                    (bitmap.height * scale).toInt().coerceAtLeast(1),
+                    true
+                )
+            } else bitmap
+            val out = ByteArrayOutputStream()
+            small.compress(Bitmap.CompressFormat.JPEG, 60, out)
+            val dataUrl = "data:image/jpeg;base64," +
+                Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
             dao.insertProof(
                 ProofShot(
                     date = DateUtil.today(),
                     taskTitle = taskTitle,
-                    imagePath = file.absolutePath
+                    imagePath = dataUrl
                 )
             )
-            lastMessage = "拍照留痕已保存 · 今日页与监督端都能看到"
+            lastMessage = "拍照留痕已保存 · 两部手机都能看到"
         } catch (e: Exception) {
             lastMessage = "留痕保存失败：${e.message}"
         }
@@ -456,6 +525,214 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
     fun saveContract(contract: StudyContract) = viewModelScope.launch { dao.insertContract(contract) }
     fun finishContract(contract: StudyContract) = viewModelScope.launch {
         dao.updateContract(contract.copy(isActive = false))
+    }
+
+    // ================= 原生云同步调度 =================
+
+    private fun currentFocusLiveJson(): JSONObject = JSONObject().apply {
+        put("taskName", focusTaskTitle)
+        put("subject", focusTaskSubject)
+        put("elapsed", currentFocusSeconds())
+        put("paused", !focusRunning && focusAccumSec > 0)
+        put("running", focusRunning)
+        put("ts", System.currentTimeMillis())
+    }
+
+    private fun applyRemoteFocus(fl: JSONObject?) {
+        if (fl == null) { remoteFocus = null; return }
+        if (focusRunning) return // 本机正在计时，以本机为准
+        val running = fl.optBoolean("running", false)
+        remoteFocus = if (running) RemoteFocus(
+            taskName = fl.optString("taskName"),
+            subject = fl.optString("subject"),
+            elapsed = fl.optInt("elapsed"),
+            paused = fl.optBoolean("paused"),
+            running = true,
+            ts = fl.optLong("ts")
+        ) else null
+    }
+
+    private fun status(kind: String, text: String) {
+        _cloudStatus.value = CloudStatus(kind, text, cloudClient.isLoggedIn, cloudClient.loggedInPhone ?: "")
+    }
+
+    private fun onLocalChanged() {
+        if (!syncReady || suppressSync) return
+        schedulePush(silent = false)
+    }
+
+    private fun schedulePush(silent: Boolean) {
+        if (!syncReady || !cloudClient.isLoggedIn || suppressSync) return
+        syncTimer?.cancel()
+        if (!silent) status("sync", "同步中…")
+        syncTimer = viewModelScope.launch {
+            delay(350)
+            syncTimer = null
+            pushState()
+        }
+    }
+
+    private suspend fun pushState() {
+        if (syncing) { pendingSync = true; return }
+        syncing = true
+        try {
+            val state = withContext(Dispatchers.IO) { CloudSyncStore.pack(dao, currentFocusLiveJson()) }
+            val json = state.toString()
+            if (json == lastSyncedJson) return
+            val cur = withContext(Dispatchers.IO) { cloudClient.selectState() }
+            if (!cur.ok) { status("error", cur.error ?: "同步失败"); return }
+            val row = cur.data
+            if (row == null) {
+                val ins = withContext(Dispatchers.IO) { cloudClient.insertState(state) }
+                if (!ins.ok) { status("error", ins.error ?: "初始化云端失败"); return }
+                cloudRowId = ins.data?.id
+                cloudRev = ins.data?.rev ?: 1L
+            } else {
+                cloudRowId = row.id
+                var rev = row.rev
+                var upd = withContext(Dispatchers.IO) { cloudClient.updateState(row.id, rev, state) }
+                if (!upd.ok && upd.error == "CONFLICT") {
+                    val again = withContext(Dispatchers.IO) { cloudClient.selectState() }
+                    if (again.ok && again.data != null) {
+                        rev = again.data.rev
+                        upd = withContext(Dispatchers.IO) { cloudClient.updateState(again.data.id, rev, state) }
+                    }
+                }
+                if (!upd.ok) { status("error", upd.error ?: "上传失败"); return }
+                cloudRev = upd.data ?: (rev + 1)
+            }
+            lastSyncedJson = json
+            status("ok", "已同步 · 实时")
+        } catch (e: Exception) {
+            status("error", "同步异常：${e.message}")
+        } finally {
+            syncing = false
+            if (pendingSync) {
+                pendingSync = false
+                schedulePush(silent = true)
+            }
+        }
+    }
+
+    private suspend fun pullState() {
+        val res = withContext(Dispatchers.IO) { cloudClient.selectState() }
+        if (!res.ok) { status("error", res.error ?: "读取云端失败"); return }
+        val row = res.data
+        if (row == null) {
+            syncReady = true
+            pushState()
+            return
+        }
+        cloudRowId = row.id
+        cloudRev = row.rev
+        val (_, fl) = CloudSyncStore.apply(AppDatabase.get(getApplication()), dao, row.state)
+        applyRemoteFocus(fl)
+        lastSyncedJson = row.state.toString()
+        suppressSync = true
+        try {
+            refreshAdvice()
+            delay(200) // 等待 Room Flow 的回环发射完成
+        } finally {
+            suppressSync = false
+        }
+        syncReady = true
+    }
+
+    private suspend fun startCloudSync() {
+        if (!cloudClient.isLoggedIn) return
+        syncReady = false
+        status("sync", "正在加载云端数据…")
+        pullState()
+        if (!syncReady) return
+        startPolling()
+        startHeartbeat()
+        status("ok", "已同步 · 实时")
+    }
+
+    private fun startPolling() {
+        pollJob?.cancel()
+        pollJob = viewModelScope.launch {
+            while (isActive) {
+                delay(1200)
+                if (!syncReady || syncing || syncTimer?.isActive == true) continue
+                val probe = withContext(Dispatchers.IO) { cloudClient.probeRev() }
+                if (!probe.ok) continue
+                val remoteRev = probe.data ?: continue
+                if (remoteRev <= cloudRev) continue
+                val res = withContext(Dispatchers.IO) { cloudClient.selectState() }
+                if (!res.ok || res.data == null) continue
+                val row = res.data
+                cloudRowId = row.id
+                cloudRev = row.rev
+                suppressSync = true
+                try {
+                    val (_, fl) = CloudSyncStore.apply(AppDatabase.get(getApplication()), dao, row.state)
+                    applyRemoteFocus(fl)
+                    lastSyncedJson = row.state.toString()
+                    refreshAdvice()
+                    delay(200)
+                } finally {
+                    suppressSync = false
+                }
+                status("ok", "已同步 · 实时")
+            }
+        }
+    }
+
+    /** 专注期间每 2 秒静默推送实时计时，另一端可看到「正在学…」 */
+    private fun startHeartbeat() {
+        heartbeatJob?.cancel()
+        heartbeatJob = viewModelScope.launch {
+            while (isActive) {
+                delay(2000)
+                if (focusRunning) schedulePush(silent = true)
+            }
+        }
+    }
+
+    fun sendCloudOtp(phone: String, onResult: (Boolean, String, String, Boolean) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val r = cloudClient.sendOtp(phone)
+            withContext(Dispatchers.Main) {
+                onResult(r.ok, r.data?.first ?: "", r.error ?: "", r.data?.second ?: false)
+            }
+        }
+    }
+
+    fun verifyCloudOtp(
+        phone: String, verificationId: String, code: String, isExistingUser: Boolean,
+        onResult: (Boolean, String) -> Unit
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val r = cloudClient.verifyAndLogin(phone, verificationId, code, isExistingUser)
+            withContext(Dispatchers.Main) {
+                if (r.ok) {
+                    startCloudSync()
+                    onResult(true, "")
+                } else onResult(false, r.error ?: "登录失败")
+            }
+        }
+    }
+
+    fun logoutCloud() {
+        cloudClient.logout()
+        syncReady = false
+        suppressSync = false
+        pollJob?.cancel()
+        heartbeatJob?.cancel()
+        syncTimer?.cancel()
+        cloudRowId = null
+        cloudRev = 0
+        lastSyncedJson = ""
+        remoteFocus = null
+        status("offline", "未登录 · 仅本机")
+        lastMessage = "已退出云同步"
+    }
+
+    fun syncNow() {
+        viewModelScope.launch {
+            if (syncReady) pushState() else startCloudSync()
+        }
     }
 
     private data class Quad(val a: Int, val b: Int, val c: Double, val d: Int)
