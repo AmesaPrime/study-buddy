@@ -730,7 +730,7 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
         }
         syncReady = true
         // 合并后的结果若与云端不同（例如本地有更新的数据），回传一次
-        if (fingerprint(merged) != fingerprint(row.state)) pushState(silent = true)
+        if (fingerprint(merged) != fingerprint(row.state)) pushState()
     }
 
     private suspend fun startCloudSync() {
