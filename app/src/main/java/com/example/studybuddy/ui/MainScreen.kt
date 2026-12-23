@@ -5,9 +5,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.weight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BarChart
@@ -44,7 +44,7 @@ import com.example.studybuddy.viewmodel.StudyViewModel
 import kotlinx.coroutines.delay
 
 @Composable
-private fun FocusStatusChip(vm: StudyViewModel, onGoFocus: () -> Unit) {
+private fun RowScope.FocusStatusChip(vm: StudyViewModel, onGoFocus: () -> Unit) {
     var sec by remember { mutableIntStateOf(vm.focusElapsedSec) }
     LaunchedEffect(vm.focusRunning) {
         vm.refreshFocusSeconds()
