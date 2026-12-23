@@ -60,6 +60,44 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
     var focusTaskId by mutableStateOf<Long?>(null)
         private set
 
+    // ---------- 全局专注计时（按真实时间戳累加，切页不中断） ----------
+    private var focusAnchorMs = 0L
+    private var focusAccumSec = 0
+    var focusRunning by mutableStateOf(false)
+        private set
+    var focusLocked by mutableStateOf(true)
+    var focusElapsedSec by mutableStateOf(0)
+        private set
+
+    fun startFocus() {
+        if (focusRunning) return
+        focusAnchorMs = System.currentTimeMillis()
+        focusRunning = true
+    }
+
+    fun pauseFocus() {
+        if (!focusRunning) return
+        focusAccumSec = currentFocusSeconds()
+        focusRunning = false
+        focusElapsedSec = focusAccumSec
+    }
+
+    fun currentFocusSeconds(): Int {
+        val extra = if (focusRunning) ((System.currentTimeMillis() - focusAnchorMs) / 1000).toInt().coerceAtLeast(0) else 0
+        return focusAccumSec + extra
+    }
+
+    fun refreshFocusSeconds() {
+        focusElapsedSec = currentFocusSeconds()
+    }
+
+    fun resetFocus() {
+        focusRunning = false
+        focusAccumSec = 0
+        focusAnchorMs = 0L
+        focusElapsedSec = 0
+    }
+
     /** 最近一次排程/操作提示 */
     var lastMessage by mutableStateOf("")
         private set
@@ -123,6 +161,7 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- 任务 ----------------
     fun focusTask(taskId: Long?) {
+        if (focusTaskId != taskId) resetFocus()
         focusTaskId = taskId
     }
 

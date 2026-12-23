@@ -428,6 +428,20 @@ input[type=range]{width:100%;margin:8px 0 2px;accent-color:var(--blue)}
 .cm-divider{text-align:center;font-size:10px;color:var(--ink2);margin:12px 0 0}
 .cm-foot{text-align:center;font-size:9.5px;color:var(--ink2);margin-top:12px}
 
+
+/* ===== 监督者密钥登录 & 实时专注悬浮条 ===== */
+.lk-card{text-align:center}
+.lk-card .cmhead{text-align:left}
+.lk-input{width:100%;text-align:center;letter-spacing:10px;font-size:22px;font-weight:800;padding:14px 10px;border:1.5px solid #E4E0F2;border-radius:16px;background:#F8F7FE;color:var(--ink);font-family:inherit;outline:none;margin:4px 0 8px}
+.lk-input:focus{border-color:var(--purple);box-shadow:0 0 0 4px #A88BF222}
+.sup-lock-btn{border:none;background:#ffffffa8;border-radius:999px;padding:2px 7px;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:4px;box-shadow:0 2px 6px #6B7CF61a}
+.sup-lock-btn:hover{background:#fff}
+.focus-pill{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:95;display:none;align-items:center;gap:8px;background:linear-gradient(135deg,#6B7CF6,#A88BF2);color:#fff;border-radius:999px;padding:9px 18px;font-size:12px;font-weight:700;box-shadow:0 10px 26px #6B7CF655;cursor:pointer;max-width:90vw;white-space:nowrap}
+.focus-pill.show{display:flex;animation:fadein .25s both}
+.focus-pill .fp-dot{width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px #ffffff44;animation:cbPulse 1.4s infinite}
+.focus-pill .fp-time{background:#ffffff33;border-radius:999px;padding:2px 9px;font-variant-numeric:tabular-nums}
+.live-row.off{color:var(--ink2)}
+.live-row.off .pulse{background:var(--ink2);box-shadow:none;animation:none}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
 </head>
@@ -456,6 +470,20 @@ input[type=range]{width:100%;margin:8px 0 2px;accent-color:var(--blue)}
 </div>
 
 
+
+<div id="supAuthModal" class="cmask">
+  <div class="cmcard lk-card">
+    <div class="cmhead"><h3>🔐 监督者身份验证</h3><button type="button" onclick="closeSupAuth()">×</button></div>
+    <p class="cmtip">监督者界面受密钥保护，请输入 5 位密钥进入（学习者端无需输入）。</p>
+    <div class="cm-tab">监督者专属密钥</div>
+    <input type="password" id="supKey" class="lk-input" inputmode="numeric" maxlength="5" placeholder="•••••" oninput="clearSupErr()" onkeydown="if(event.key==='Enter')submitSupKey()">
+    <div id="supErr" class="cm-err"></div>
+    <button type="button" class="cm-submit" onclick="submitSupKey()">解锁监督者界面</button>
+    <div class="cm-foot">验证通过后本次浏览保持解锁，可点「🔓」退出</div>
+  </div>
+</div>
+<div id="focusPill" class="focus-pill" onclick="focusPillGo()"><i class="fp-dot"></i><span id="fpText">专注中</span><span class="fp-time" id="fpTime">00:00</span></div>
+
 <input type="file" id="proofFile" accept="image/*" capture="environment" style="display:none" onchange="handleProofFile(this)">
 <div id="proofView" class="pv-mask" onclick="if(event.target===this)closeProofView()">
   <div class="pv-card"><img id="pvImg" src="" alt="学习留痕"><div class="pv-cap" id="pvCap"></div><button class="tb on" onclick="closeProofView()">关闭</button></div>
@@ -476,7 +504,7 @@ input[type=range]{width:100%;margin:8px 0 2px;accent-color:var(--blue)}
     <button class="tb" data-p="l-me">成就·积分</button>
   </div>
   <div class="tab-g sup">
-    <span class="tab-lb">监督者端</span>
+    <span class="tab-lb">监督者端 <button type="button" id="supLockBtn" class="sup-lock-btn" onclick="toggleSupLock()" title="输入密钥进入监督者界面">🔒</button></span>
     <button class="tb" data-p="s-home">总览</button>
     <button class="tb" data-p="s-today">今日</button>
     <button class="tb" data-p="s-plan">计划</button>
@@ -737,6 +765,42 @@ function handleProofFile(input){
 }
 
 /* ============ 工具 ============ */
+
+/* ============ 监督者密钥登录（密钥 12345） ============ */
+var SUP_KEY='12345', supUnlocked=false;
+try{supUnlocked=(sessionStorage.getItem('sb_sup_unlocked')==='1')}catch(e){}
+function setSupUnlocked(v){
+  supUnlocked=!!v;
+  try{if(supUnlocked)sessionStorage.setItem('sb_sup_unlocked','1');else sessionStorage.removeItem('sb_sup_unlocked')}catch(e){}
+  updateSupLockUI();
+}
+function updateSupLockUI(){
+  var b=$('supLockBtn');if(!b)return;
+  b.textContent=supUnlocked?'🔓':'🔒';
+  b.title=supUnlocked?'点击退出监督者界面':'输入密钥进入监督者界面';
+}
+function setSupErr(msg){var e=$('supErr');if(e)e.textContent=msg||''}
+function clearSupErr(){setSupErr('')}
+function openSupAuth(){
+  setSupErr('');var inp=$('supKey');if(inp)inp.value='';
+  $('supAuthModal').classList.add('show');
+  setTimeout(function(){if(inp)inp.focus()},60);
+}
+function closeSupAuth(){$('supAuthModal').classList.remove('show')}
+function submitSupKey(){
+  var v=(($('supKey')&&$('supKey').value)||'').trim();
+  if(v===SUP_KEY){
+    setSupUnlocked(true);closeSupAuth();switchPage('s-home');toast('监督者身份验证通过');
+  }else{
+    setSupErr('密钥不正确，请重新输入');
+    if($('supKey')){$('supKey').value='';$('supKey').focus()}
+  }
+}
+function toggleSupLock(){
+  if(supUnlocked){setSupUnlocked(false);switchPage('l-today');toast('已退出监督者界面')}
+  else openSupAuth();
+}
+
 const $=function(id){return document.getElementById(id)};
 function pct(d,t){return t?Math.min(100,Math.round(d/t*100)):0}
 function catById(id){return cats.find(function(c){return c.id===id})}
@@ -1028,7 +1092,7 @@ function meHtml(role){
 /* ============ 监督端：总览 ============ */
 function supHomeHtml(){
   var list=todayTasks(),a=aiAdvice(TODAY);
-  var h=STATUS+'<div class="sup-hero"><div class="live-row"><i class="pulse"></i>实时状态 · 正在专注</div><h2>她正在学 '+SUB[list[5]?list[5].s:'en'].name+'</h2><p>'+esc(list[5]?list[5].name:'—')+' · 用时 12 分钟 · 锁机中 · 未暂停</p><span class="auth-badge">👑 高权限</span></div>';
+  var h=STATUS+'<div id="supLiveWrap">'+liveStatusHtml()+'</div>';
   h+='<div class="cards3" style="margin-top:10px"><div class="mc"><div class="num b">3h25</div><div class="lb">今日专注</div></div><div class="mc"><div class="num m">'+list.filter(function(t){return t.done}).length+'/'+list.length+'</div><div class="lb">完成任务</div></div><div class="mc"><div class="num p">5</div><div class="lb">待复习</div></div></div>';
   h+='<div class="cards3" style="margin-top:7px"><div class="mc"><div class="num g">'+points.toLocaleString()+'</div><div class="lb">当前积分</div></div><div class="mc"><div class="num v">'+streak+'</div><div class="lb">连续打卡</div></div><div class="mc"><div class="num b">92%</div><div class="lb">复习完成率</div></div></div>';
   h+='<div class="ai-card"><div class="ai-head"><i class="dot"></i><b>AI 排程状态</b><span class="ai-tag">实时</span></div>'
@@ -1099,13 +1163,18 @@ function buildStage(){
   }).join('');
 }
 function switchPage(id){
-  // 离开当前页面时清理可能残留的计时遮罩与计时器，
-  // 否则从「专注」切回「今日」时 today 页的 .timer.show 会盖住任务列表，看起来进不去今日页
+  if(id&&id.indexOf('s-')===0&&!supUnlocked){openSupAuth();return}
+  // 只收起计时遮罩，不断开计时：切到任何页面后再回来，计时仍按真实时间继续
   closeTimer('learner');closeTimer('sup');
   document.querySelectorAll('.tb').forEach(function(b){b.classList.toggle('on',b.dataset.p===id)});
   document.querySelectorAll('.page-wrap').forEach(function(p){p.classList.toggle('show',p.id===id)});
+  updateFocusLiveUI();
 }
-document.querySelectorAll('.tb').forEach(function(b){b.addEventListener('click',function(){switchPage(b.dataset.p)})});
+document.querySelectorAll('.tb').forEach(function(b){b.addEventListener('click',function(){
+  var p=b.dataset.p||'';
+  if(p.indexOf('s-')===0&&!supUnlocked){openSupAuth();return}
+  switchPage(p);
+})});
 
 /* ============ 任务联动 ============ */
 function toggleTask(id){
@@ -1138,36 +1207,155 @@ function editTask(id){
     });
 }
 
-/* ============ 计时 ============ */
-var activeTask=null,tick=null,elapsed=0,paused=false;
+/* ============ 计时（全局持久化：切页不中断 + 实时云同步） ============ */
+var activeTask=null, tick=null, elapsed=0, paused=false, focusAnchor=0, locked=true;
+var focusLive={taskId:null,taskName:'',subject:'',elapsed:0,paused:false,running:false,ts:0};
+var lastFocusPush=0, lastLiveTick=0;
+
+function fmtClock(sec){
+  sec=Math.max(0,Math.floor(sec||0));
+  var m=Math.floor(sec/60),s=sec%60;
+  return (m<10?'0':'')+m+':'+(s<10?'0':'')+s;
+}
+function liveElapsed(){
+  if(activeTask&&!paused)return elapsed+Math.floor((Date.now()-focusAnchor)/1000);
+  return elapsed;
+}
+function remoteLiveElapsed(fl){
+  if(!fl||!fl.running)return Number(fl&&fl.elapsed)||0;
+  var base=Number(fl.elapsed)||0;
+  if(fl.paused)return base;
+  return base+Math.max(0,Math.floor((Date.now()-Number(fl.ts||Date.now()))/1000));
+}
+function liveStatusHtml(){
+  var fl=focusLive;
+  if(fl&&fl.running){
+    var sec=remoteLiveElapsed(fl);
+    return '<div class="sup-hero"><div class="live-row"><i class="pulse"></i>实时状态 · 正在专注</div>'
+      +'<h2>她正在学 '+esc(fl.subject||'专注')+'</h2>'
+      +'<p>'+esc(fl.taskName||'—')+' · 用时 '+fmtClock(sec)+' · '+(fl.paused?'已暂停':(locked?'锁机中':'未锁机'))+'</p>'
+      +'<span class="auth-badge">👑 高权限</span></div>';
+  }
+  return '<div class="sup-hero"><div class="live-row off"><i class="pulse"></i>实时状态 · 当前未专注</div>'
+    +'<h2>等待开始专注</h2><p>学习者端开始计时后，这里会实时显示任务与用时</p>'
+    +'<span class="auth-badge">👑 高权限</span></div>';
+}
+function updateFocusLiveUI(){
+  var pill=$('focusPill'),ft=$('fpText'),fpt=$('fpTime');
+  var show=!!(focusLive&&focusLive.running);
+  if(pill)pill.classList.toggle('show',show);
+  if(show){
+    if(ft)ft.textContent='专注中 · '+(focusLive.taskName||'学习任务');
+    if(fpt)fpt.textContent=fmtClock(remoteLiveElapsed(focusLive));
+  }
+  var wrap=$('supLiveWrap');
+  if(wrap)wrap.innerHTML=liveStatusHtml();
+}
+function focusPillGo(){
+  var cur=document.querySelector('.page-wrap.show');
+  switchPage(cur&&cur.id&&cur.id.indexOf('s-')===0?'s-focus':'l-focus');
+}
+function syncFocusLive(force){
+  if(!activeTask)return;
+  focusLive={taskId:activeTask.id,taskName:activeTask.name,subject:SUB[activeTask.s]?SUB[activeTask.s].name:'',
+    elapsed:liveElapsed(),paused:paused,running:true,ts:Date.now()};
+  updateFocusLiveUI();
+  if(force||Date.now()-lastFocusPush>=2000){
+    lastFocusPush=Date.now();
+    scheduleSync(true);
+  }
+}
+function applyFocusLive(fl){
+  if(!fl||typeof fl!=='object')return;
+  // 本机正在计时时以本机为准，避免远端心跳把本机计时覆盖
+  if(activeTask)return;
+  var oldRunning=!!(focusLive&&focusLive.running);
+  focusLive={taskId:fl.taskId||null,taskName:fl.taskName||'',subject:fl.subject||'',
+    elapsed:Number(fl.elapsed)||0,paused:!!fl.paused,running:!!fl.running,ts:Number(fl.ts)||0};
+  if(oldRunning&&!focusLive.running)toast('对方已完成专注');
+  else if(!oldRunning&&focusLive.running)toast('对方开始专注：'+(focusLive.taskName||'学习任务'));
+  updateFocusLiveUI();
+}
+function startTicker(){
+  if(tick)clearInterval(tick);
+  tick=setInterval(function(){
+    if(activeTask&&!paused){elapsed=liveElapsed();syncFocusLive(false)}
+    updateClock();
+  },1000);
+}
 function openTimerById(id){
-  var t=findTask(id);if(!t)return;activeTask=t;elapsed=0;paused=false;
+  var t=findTask(id);if(!t)return;
+  var same=activeTask&&activeTask.id===id;
+  activeTask=t;
+  if(!same){elapsed=0;paused=false;focusAnchor=Date.now()}
+  else if(!paused){elapsed=liveElapsed();focusAnchor=Date.now()}
   document.querySelectorAll('.mini[data-task]').forEach(function(e){e.classList.toggle('running',e.dataset.task===id)});
   ['learner','sup','learner-focus','sup-focus'].forEach(function(k){
     var o=$('timer-'+k);if(!o)return;
     if(k.indexOf('focus')<0)o.classList.add('show');
-    var tag=$('tTag-'+k);if(tag){tag.textContent=SUB[t.s].name;tag.style.background=SUB[t.s].grad}
+    var tag=$('tTag-'+k);if(tag&&SUB[t.s]){tag.textContent=SUB[t.s].name;tag.style.background=SUB[t.s].grad}
     if($('tName-'+k))$('tName-'+k).textContent=t.name;
     if($('rpTitle-'+k))$('rpTitle-'+k).textContent=t.review?'艾宾浩斯复习进度':'本次学习将生成复习计划';
     if($('rpStep-'+k))$('rpStep-'+k).textContent=t.review?'第 '+t.step+' 次 · 下次 '+t.next:'首次 → '+INTERVALS[0];
     buildTrack($('rpTrack-'+k),t.review?t.step:1);
-    var pb=$('tPause-'+k);if(pb)pb.querySelector('span').textContent='暂停';
+    var pb=$('tPause-'+k);if(pb)pb.querySelector('span').textContent=paused?'继续':'暂停';
   });
-  clearInterval(tick);tick=setInterval(function(){if(!paused){elapsed++;updateClock()}},1000);updateClock();
+  startTicker();updateClock();syncFocusLive(true);
 }
 function buildTrack(el,step){if(!el)return;var s='';for(var i=1;i<=6;i++){var cls=i<step?'done':(i===step?'now':'');s+='<div class="rp-node '+cls+'"><div class="rp-dot">'+(i<step?'✓':i)+'</div><small>'+INTERVALS[i-1]+'</small></div>'}s+='<div class="rp-more">…</div>';el.innerHTML=s}
-function updateClock(){var m=Math.floor(elapsed/60),s=elapsed%60,v=(m<10?'0':'')+m+':'+(s<10?'0':'')+s;['learner','sup','learner-focus','sup-focus'].forEach(function(k){var e=$('tNum-'+k);if(e)e.textContent=v})}
-function closeTimer(role){clearInterval(tick);var o=$('timer-'+role);if(o)o.classList.remove('show');document.querySelectorAll('.mini[data-task]').forEach(function(e){e.classList.remove('running')});activeTask=null}
-function togglePause(k){var b=$('tPause-'+k);if(!b)return;paused=!paused;var sp=b.querySelector('span');sp.textContent=paused?'继续':'暂停';var other=$('tPause-'+(k.indexOf('focus')>=0?k.replace('-focus',''):k+'-focus'));if(other)other.querySelector('span').textContent=sp.textContent}
-function toggleLock(k){var b=$('tLock-'+k);if(!b)return;var s=b.querySelector('span'),on=s.textContent==='锁机中';s.textContent=on?'已解锁':'锁机中';b.classList.toggle('off');var ob=$('tLock-'+(k.indexOf('focus')>=0?k.replace('-focus',''):k+'-focus'));if(ob){ob.querySelector('span').textContent=s.textContent;ob.classList.toggle('off')}}
+function updateClock(){
+  var v=fmtClock(activeTask?liveElapsed():elapsed);
+  ['learner','sup','learner-focus','sup-focus'].forEach(function(k){var e=$('tNum-'+k);if(e)e.textContent=v});
+  if(focusLive&&focusLive.running&&!activeTask){
+    var rv=fmtClock(remoteLiveElapsed(focusLive));
+    var fpt=$('fpTime');if(fpt)fpt.textContent=rv;
+    var wrap=$('supLiveWrap');if(wrap){
+      var p=wrap.querySelector('.sup-hero p');if(p)p.textContent=(focusLive.taskName||'—')+' · 用时 '+rv+' · '+(focusLive.paused?'已暂停':'锁机中');
+    }
+  }
+}
+// 只收起计时遮罩，不停止计时（切页不中断的关键）
+function closeTimer(role){
+  var o=$('timer-'+role);if(o)o.classList.remove('show');
+  if(role&&role.indexOf('focus')>=0){var base=role.replace('-focus','');var o2=$('timer-'+base);if(o2)o2.classList.remove('show')}
+  updateFocusLiveUI();
+}
+function stopFocusLive(){
+  if(tick){clearInterval(tick);tick=null}
+  if(activeTask&&!paused)elapsed=liveElapsed();
+  activeTask=null;paused=false;
+  focusLive.running=false;focusLive.elapsed=elapsed;focusLive.ts=Date.now();
+  document.querySelectorAll('.mini[data-task]').forEach(function(e){e.classList.remove('running')});
+  ['learner','sup'].forEach(function(k){var o=$('timer-'+k);if(o)o.classList.remove('show')});
+  updateFocusLiveUI();
+  scheduleSync();
+}
+function togglePause(k){
+  if(!activeTask)return;
+  if(paused){focusAnchor=Date.now()-elapsed*1000;paused=false}
+  else{elapsed=liveElapsed();paused=true}
+  ['learner','sup','learner-focus','sup-focus'].forEach(function(key){
+    var b=$('tPause-'+key);if(b)b.querySelector('span').textContent=paused?'继续':'暂停';
+  });
+  syncFocusLive(true);
+}
+function toggleLock(k){
+  var b=$('tLock-'+k);if(!b)return;
+  var s=b.querySelector('span'),on=s.textContent==='锁机中';locked=!on;
+  s.textContent=on?'已解锁':'锁机中';b.classList.toggle('off');
+  var other=$('tLock-'+(k.indexOf('focus')>=0?k.replace('-focus',''):k+'-focus'));
+  if(other){other.querySelector('span').textContent=s.textContent;other.classList.toggle('off')}
+  syncFocusLive(true);
+}
 function finishTask(k){
   var title=(activeTask&&activeTask.name)||todayTasks()[0].name||'学习留痕';
   if(activeTask&&!activeTask.done)toggleTask(activeTask.id);
-  if(k.indexOf('focus')<0)closeTimer(k);else{clearInterval(tick);activeTask=null}
+  stopFocusLive();
   addProof(title,demoShot('完成留痕','#8B9BFF','#A88BF2','✅'));
   captureProof(title);
   toast('完成留痕已上传 · 进度与积分已同步');
 }
+
 function toggleSwitch(el){el.classList.toggle('off')}
 
 /* ============ 计划：编辑月度目标 ============ */
@@ -1285,7 +1473,7 @@ function resetUserUI(){
 
 function packState(){
   return {cats:cats,months:months,weeks:weeks,dayTasks:dayTasks,history:history,sched:sched,
-          milestones:milestones,rewards:rewards,points:points,streak:streak,proofs:proofs};
+          milestones:milestones,rewards:rewards,points:points,streak:streak,proofs:proofs,focusLive:focusLive};
 }
 function applyState(s){
   if(!s||typeof s!=='object')return;
@@ -1300,9 +1488,13 @@ function applyState(s){
   if(typeof s.points==='number')points=s.points;
   if(typeof s.streak==='number')streak=s.streak;
   if(Array.isArray(s.proofs))proofs=s.proofs;
+  if(s.focusLive&&typeof s.focusLive==='object')applyFocusLive(s.focusLive);
 }
 function sameState(a,b){
   try{return JSON.stringify(a)===JSON.stringify(b)}catch(e){return false}
+}
+function sameBusinessState(a,b){
+  try{var x=Object.assign({},a||{}),y=Object.assign({},b||{});delete x.focusLive;delete y.focusLive;return JSON.stringify(x)===JSON.stringify(y)}catch(e){return false}
 }
 
 async function pullState(initial){
@@ -1318,7 +1510,7 @@ async function pullState(initial){
       return true;
     }
     cloudRowId=row.id;cloudRev=Number(row.rev);
-    if(initial||!sameState(packState(),row.state)){
+    if(initial||!sameBusinessState(packState(),row.state)){
       suppressSync=true;
       applyState(row.state);
       renderAll();
@@ -1366,10 +1558,10 @@ async function pushState(){
   }
 }
 
-function scheduleSync(){
+function scheduleSync(silent){
   if(!syncReady||!cloud||!currentSession||suppressSync)return;
   clearTimeout(syncTimer);
-  setCloudStatus('sync','同步中…');
+  if(!silent)setCloudStatus('sync','同步中…');
   syncTimer=setTimeout(function(){syncTimer=null;pushState()},350);
 }
 
@@ -1384,14 +1576,18 @@ function startPolling(){
       var res=await cloud.database.from('study_state').select('id, state, rev').limit(1);
       if(res.error||!Array.isArray(res.data)||!res.data.length)return;
       var row=res.data[0];
-      if(Number(row.rev)>Number(cloudRev)&&!sameState(packState(),row.state)){
-        cloudRev=Number(row.rev);
+      if(Number(row.rev)<=Number(cloudRev))return;
+      cloudRev=Number(row.rev);
+      if(!sameBusinessState(packState(),row.state)){
         suppressSync=true;applyState(row.state);renderAll();suppressSync=false;
         setCloudStatus('ok','已同步 · 实时');
         toast('已同步另一台设备的更新');
+      }else if(row.state&&row.state.focusLive){
+        applyFocusLive(row.state.focusLive);
+        setCloudStatus('ok','已同步 · 实时');
       }
     }catch(e){}
-  },2500);
+  },1200);
 }
 function stopPolling(){clearInterval(pollTimer);pollTimer=null;clearTimeout(syncTimer);syncTimer=null}
 
@@ -1490,12 +1686,13 @@ document.addEventListener('visibilitychange',function(){
   if(!document.hidden&&currentSession){pullState(false)}
 });
 $('cloudModal').addEventListener('click',function(e){if(e.target===this)closeCloudLogin()});
+$('supAuthModal').addEventListener('click',function(e){if(e.target===this)closeSupAuth()});
 
 /* ============ 启动 ============ */
 $('gmodal').addEventListener('click',function(e){if(e.target===this)closeModal()});
 var _baseRenderAll=renderAll;
 renderAll=function(){_baseRenderAll.apply(this,arguments);scheduleSync()};
-buildStage();renderAll();
+buildStage();renderAll();updateSupLockUI();updateFocusLiveUI();
 initCloud();
 </script>
 </body>

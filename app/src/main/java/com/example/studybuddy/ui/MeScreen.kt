@@ -42,6 +42,9 @@ fun MeScreen(vm: StudyViewModel) {
     var editingReward by remember { mutableStateOf<Reward?>(null) }
     var addingMilestone by remember { mutableStateOf(false) }
     var addingReward by remember { mutableStateOf(false) }
+    var showSupKeyDialog by remember { mutableStateOf(false) }
+    var supKeyInput by remember { mutableStateOf("") }
+    var supKeyErr by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -193,7 +196,15 @@ fun MeScreen(vm: StudyViewModel) {
                     "切换到监督者身份",
                     "多出「总览」页，可改计划/里程碑/奖品",
                     settings.isSupervisor,
-                    onToggle = { vm.setSupervisor(!settings.isSupervisor) }
+                    onToggle = {
+                        if (settings.isSupervisor) {
+                            vm.setSupervisor(false)
+                        } else {
+                            supKeyInput = ""
+                            supKeyErr = false
+                            showSupKeyDialog = true
+                        }
+                    }
                 )
             }
         }
@@ -241,6 +252,44 @@ fun MeScreen(vm: StudyViewModel) {
     }
     if (addingReward) {
         addRewardDialog(context, vm) { addingReward = false }
+    }
+    if (showSupKeyDialog) {
+        AlertDialog(
+            onDismissRequest = { showSupKeyDialog = false },
+            title = { Text("🔐 监督者身份验证", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text("请输入 5 位监督者密钥，验证通过才能进入监督者界面。", fontSize = 12.sp, color = Harmony.Ink2)
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = supKeyInput,
+                        onValueChange = { supKeyInput = it; supKeyErr = false },
+                        label = { Text("监督者密钥", fontSize = 11.sp) },
+                        singleLine = true,
+                        isError = supKeyErr,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (supKeyErr) {
+                        Spacer(Modifier.height(4.dp))
+                        Text("密钥不正确，请重新输入", fontSize = 11.sp, color = Harmony.Pink)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (supKeyInput.trim() == "12345") {
+                        vm.setSupervisor(true)
+                        showSupKeyDialog = false
+                        android.widget.Toast.makeText(context, "监督者身份验证通过", android.widget.Toast.LENGTH_SHORT).show()
+                    } else {
+                        supKeyErr = true
+                    }
+                }) { Text("解锁", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSupKeyDialog = false }) { Text("取消") }
+            }
+        )
     }
 }
 

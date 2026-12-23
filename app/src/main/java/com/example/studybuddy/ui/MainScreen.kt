@@ -3,6 +3,7 @@ package com.example.studybuddy.ui
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,8 +22,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -35,6 +39,32 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.studybuddy.viewmodel.StudyViewModel
+import kotlinx.coroutines.delay
+
+@Composable
+private fun FocusStatusChip(vm: StudyViewModel, onGoFocus: () -> Unit) {
+    var sec by remember { mutableIntStateOf(vm.focusElapsedSec) }
+    LaunchedEffect(vm.focusRunning) {
+        vm.refreshFocusSeconds()
+        sec = vm.focusElapsedSec
+        while (vm.focusRunning) {
+            delay(1000)
+            vm.refreshFocusSeconds()
+            sec = vm.focusElapsedSec
+        }
+    }
+    val active = vm.focusRunning
+    val text = if (active) "⏱ 专注中 %02d:%02d".format(sec / 60, sec % 60) else "☁️ 跨手机实时同步"
+    Text(
+        text,
+        color = if (active) Harmony.Pink else Harmony.Ink2,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .weight(1f)
+            .clickable { if (active) onGoFocus() }
+    )
+}
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
@@ -73,15 +103,9 @@ fun MainScreen(vm: StudyViewModel) {
                         .padding(horizontal = 12.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        "☁️ 跨手机实时同步",
-                        color = Harmony.Ink2,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
+                    FocusStatusChip(vm, onGoFocus = { navController.navigate("focus") })
                     TextButton(onClick = { navController.navigate("cloud") }) {
-                        Text("进入云同步 →", color = Harmony.Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("云同步 →", color = Harmony.Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

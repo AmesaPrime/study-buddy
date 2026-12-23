@@ -46,9 +46,10 @@ fun FocusScreen(vm: StudyViewModel) {
     val task = tasks.firstOrNull { it.id == focusId } ?: tasks.firstOrNull { !it.isDone } ?: tasks.firstOrNull()
     val accent = Harmony.subjectColor(task?.subject ?: "")
 
-    var seconds by remember { mutableIntStateOf(0) }
-    var running by remember { mutableStateOf(false) }
-    var locked by remember { mutableStateOf(true) }
+    // 计时状态由 ViewModel 持有（真实时间戳锚点），切到其他页面再回来不会中断
+    val running = vm.focusRunning
+    val locked = vm.focusLocked
+    val seconds = vm.focusElapsedSec
 
     // 完成时弹相机拍照，作为学习留痕（监督者端可见）
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
@@ -68,15 +69,11 @@ fun FocusScreen(vm: StudyViewModel) {
         }
     }
 
-    LaunchedEffect(task?.id) {
-        seconds = 0
-        running = false
-    }
-
-    LaunchedEffect(running) {
-        while (running) {
+    LaunchedEffect(Unit) {
+        vm.refreshFocusSeconds()
+        while (true) {
             delay(1000)
-            seconds += 1
+            vm.refreshFocusSeconds()
         }
     }
 
@@ -138,7 +135,7 @@ fun FocusScreen(vm: StudyViewModel) {
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
-                            onClick = { running = !running },
+                            onClick = { if (running) vm.pauseFocus() else vm.startFocus() },
                             modifier = Modifier.weight(1f).height(48.dp),
                             shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.buttonColors(containerColor = Harmony.Pink)
@@ -153,7 +150,7 @@ fun FocusScreen(vm: StudyViewModel) {
                             Text(if (running) "暂停" else "开始专注", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                         Button(
-                            onClick = { locked = !locked },
+                            onClick = { vm.focusLocked = !vm.focusLocked },
                             modifier = Modifier.weight(1f).height(48.dp),
                             shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.buttonColors(
@@ -193,8 +190,7 @@ fun FocusScreen(vm: StudyViewModel) {
                                     )
                                 )
                                 if (!task.isDone) vm.toggleTask(task)
-                                running = false
-                                seconds = 0
+                                vm.resetFocus()
                                 // 弹相机拍一张学习留痕
                                 cameraLauncher.launch(null)
                             }
