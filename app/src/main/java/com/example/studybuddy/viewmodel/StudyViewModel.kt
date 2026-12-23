@@ -212,10 +212,30 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
                 examDate = "2027-12-20",
                 targetScore = 0,
                 dailyGoalMinutes = 300,
-                points = if (setting.points == 0) 1280 else setting.points
+                points = if (setting.points == 0) CloudSyncStore.POINT_BASE else setting.points
             )
             dao.saveSetting(_settings.value)
         }
+        migratePointsToLedger()
+    }
+
+    /**
+     * 升级兼容：v0.8 起积分改为「基准分 + 流水事件」累加。
+     * 老版本已有的积分差额写成一条固定 id 的初始事件（幂等，多端合并不会重复累加）。
+     */
+    private suspend fun migratePointsToLedger() {
+        if (dao.allPointEvents().isNotEmpty()) return
+        val current = _settings.value.points
+        val diff = current - CloudSyncStore.POINT_BASE
+        if (diff == 0) return
+        dao.insertPointEvent(
+            PointEvent(
+                id = "init-points",
+                delta = diff,
+                timestamp = System.currentTimeMillis()
+            )
+        )
+        lastMessage = "积分已迁移为流水记录（+$diff）"
     }
 
     // ---------------- 任务 ----------------
