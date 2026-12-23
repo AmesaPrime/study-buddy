@@ -82,7 +82,7 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
         if (focusRunning) return
         focusAnchorMs = System.currentTimeMillis()
         focusRunning = true
-        schedulePush(silent = true)
+        schedulePush(silent = true, pushFocus = true)
     }
 
     fun pauseFocus() {
@@ -90,7 +90,7 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
         focusAccumSec = currentFocusSeconds()
         focusRunning = false
         focusElapsedSec = focusAccumSec
-        schedulePush(silent = true)
+        schedulePush(silent = true, pushFocus = true)
     }
 
     fun currentFocusSeconds(): Int {
@@ -107,7 +107,7 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
         focusAccumSec = 0
         focusAnchorMs = 0L
         focusElapsedSec = 0
-        schedulePush(silent = true)
+        schedulePush(silent = true, pushFocus = true)
     }
 
     /** 最近一次排程/操作提示 */
@@ -151,7 +151,8 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
     private var syncTimer: Job? = null
     private var pollJob: Job? = null
     private var heartbeatJob: Job? = null
-    private var lastSyncedJson: String = ""
+    private var lastSyncedFingerprint: String = ""
+    private var lastSyncedFocus: String = ""
 
     init {
         viewModelScope.launch {
@@ -552,6 +553,13 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
         ) else null
     }
 
+    /** 业务状态指纹：排除含时间戳的 focusLive，避免心跳造成两端无限互相推送 */
+    private fun fingerprint(state: JSONObject): String {
+        val copy = JSONObject(state.toString())
+        copy.remove("focusLive")
+        return copy.toString()
+    }
+
     private fun status(kind: String, text: String) {
         _cloudStatus.value = CloudStatus(kind, text, cloudClient.isLoggedIn, cloudClient.loggedInPhone ?: "")
     }
@@ -561,24 +569,25 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
         schedulePush(silent = false)
     }
 
-    private fun schedulePush(silent: Boolean) {
+    private fun schedulePush(silent: Boolean, pushFocus: Boolean = false) {
         if (!syncReady || !cloudClient.isLoggedIn || suppressSync) return
         syncTimer?.cancel()
         if (!silent) status("sync", "同步中…")
         syncTimer = viewModelScope.launch {
             delay(350)
             syncTimer = null
-            pushState()
+            pushState(pushFocus)
         }
     }
 
-    private suspend fun pushState() {
+    private suspend fun pushState(pushFocus: Boolean = false) {
         if (syncing) { pendingSync = true; return }
         syncing = true
         try {
             val state = withContext(Dispatchers.IO) { CloudSyncStore.pack(dao, currentFocusLiveJson()) }
-            val json = state.toString()
-            if (json == lastSyncedJson) return
+            val fp = fingerprint(state)
+            val focus = state.optJSONObject("focusLive")?.toString() ?: ""
+            if (fp == lastSyncedFingerprint && (!pushFocus || focus == lastSyncedFocus)) return
             val cur = withContext(Dispatchers.IO) { cloudClient.selectState() }
             if (!cur.ok) { status("error", cur.error ?: "同步失败"); return }
             val row = cur.data
@@ -601,7 +610,8 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
                 if (!upd.ok) { status("error", upd.error ?: "上传失败"); return }
                 cloudRev = upd.data ?: (rev + 1)
             }
-            lastSyncedJson = json
+            lastSyncedFingerprint = fp
+            lastSyncedFocus = focus
             status("ok", "已同步 · 实时")
         } catch (e: Exception) {
             status("error", "同步异常：${e.message}")
@@ -627,7 +637,8 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
         cloudRev = row.rev
         val (_, fl) = CloudSyncStore.apply(AppDatabase.get(getApplication()), dao, row.state)
         applyRemoteFocus(fl)
-        lastSyncedJson = row.state.toString()
+        lastSyncedFingerprint = fingerprint(row.state)
+        lastSyncedFocus = row.state.optJSONObject("focusLive")?.toString() ?: ""
         suppressSync = true
         try {
             refreshAdvice()
@@ -664,11 +675,19 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
                 val row = res.data
                 cloudRowId = row.id
                 cloudRev = row.rev
+                val fp = fingerprint(row.state)
+                // 业务数据未变（仅对方专注心跳）时，只更新专注提示，不重建本地表
+                if (fp == lastSyncedFingerprint) {
+                    applyRemoteFocus(row.state.optJSONObject("focusLive"))
+                    status("ok", "已同步 · 实时")
+                    continue
+                }
                 suppressSync = true
                 try {
                     val (_, fl) = CloudSyncStore.apply(AppDatabase.get(getApplication()), dao, row.state)
                     applyRemoteFocus(fl)
-                    lastSyncedJson = row.state.toString()
+                    lastSyncedFingerprint = fp
+                    lastSyncedFocus = row.state.optJSONObject("focusLive")?.toString() ?: ""
                     refreshAdvice()
                     delay(200)
                 } finally {
@@ -685,7 +704,7 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
         heartbeatJob = viewModelScope.launch {
             while (isActive) {
                 delay(2000)
-                if (focusRunning) schedulePush(silent = true)
+                if (focusRunning) schedulePush(silent = true, pushFocus = true)
             }
         }
     }
@@ -723,7 +742,8 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
         syncTimer?.cancel()
         cloudRowId = null
         cloudRev = 0
-        lastSyncedJson = ""
+        lastSyncedFingerprint = ""
+        lastSyncedFocus = ""
         remoteFocus = null
         status("offline", "未登录 · 仅本机")
         lastMessage = "已退出云同步"
