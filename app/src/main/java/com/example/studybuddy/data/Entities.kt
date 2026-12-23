@@ -19,7 +19,9 @@ data class StudyTask(
     val difficulty: Int = 2,
     val isReview: Boolean = false,
     val reviewStep: Int = 0,
-    val nextReview: String = ""
+    val nextReview: String = "",
+    // 最后修改时间（迁移 5→6）：多端合并时以时间较新的一方为准
+    val updatedAt: Long = 0L
 )
 
 // 学习种类（进度条）
@@ -32,7 +34,8 @@ data class StudyCategory(
     val totalCount: Int = 1,
     val unit: String = "项",
     val note: String = "",
-    val sortOrder: Int = 0
+    val sortOrder: Int = 0,
+    val updatedAt: Long = 0L
 )
 
 // 计划层级：月（航道）/ 周（总结）/ 日（执行）
@@ -44,7 +47,8 @@ data class PlanStage(
     val title: String,
     val range: String = "",
     val focus: String = "",
-    val sortOrder: Int = 0
+    val sortOrder: Int = 0,
+    val updatedAt: Long = 0L
 )
 
 // 月度目标：绑定一个学习种类
@@ -54,7 +58,8 @@ data class PlanGoal(
     val planId: String,
     val categoryId: String,
     val target: Int,
-    val done: Int = 0
+    val done: Int = 0,
+    val updatedAt: Long = 0L
 )
 
 // 成长里程碑
@@ -66,7 +71,8 @@ data class Milestone(
     val target: Int,
     val icon: String = "⭐",   // emoji 或 img:开头的图片 URI
     val color: String = "#FFB0D1",
-    val sortOrder: Int = 0
+    val sortOrder: Int = 0,
+    val updatedAt: Long = 0L
 )
 
 // 积分兑换奖品
@@ -79,7 +85,8 @@ data class Reward(
     val icon: String = "🎁",
     val color: String = "#FFE0EE",
     val isRedeemed: Boolean = false,
-    val sortOrder: Int = 0
+    val sortOrder: Int = 0,
+    val updatedAt: Long = 0L
 )
 
 // 复习卡片（SM-2 简化版）
@@ -94,7 +101,8 @@ data class ReviewItem(
     val intervalDays: Int = 1,
     val repetitions: Int = 0,
     val easeFactor: Double = 2.5,
-    val mastery: Int = 0
+    val mastery: Int = 0,
+    val updatedAt: Long = 0L
 )
 
 // 打卡记录
@@ -143,6 +151,21 @@ data class ExamSetting(
     val isSupervisor: Boolean = false,
     val loadGrowth: Int = 8,
     val targetTaskCount: Int = 6
+)
+
+// 积分流水（多设备并发时按事件合并，避免一方覆盖另一方的积分）
+@Entity(tableName = "point_events")
+data class PointEvent(
+    @PrimaryKey val id: String,   // 全局唯一事件 id
+    val delta: Int,
+    val timestamp: Long = System.currentTimeMillis()
+)
+
+// 删除墓碑：记录已被删除的记录 id，保证删除动作也能同步到另一台设备
+@Entity(tableName = "tombstones")
+data class Tombstone(
+    @PrimaryKey val key: String,  // 形如 "tasks:123"
+    val deletedAt: Long = System.currentTimeMillis()
 )
 
 // 拍照留痕（任务完成时拍的学习证据，监督者端可见）

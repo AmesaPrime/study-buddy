@@ -154,6 +154,7 @@ object SeedData {
                 }
                 out.add(
                     StudyTask(
+                        id = stableId("task", date, k),
                         date = date,
                         subject = tpl.subject,
                         title = tpl.title,
@@ -214,15 +215,30 @@ object SeedData {
 
     /** 复习卡片（用于监督端复习队列） */
     fun buildReviews(today: String): List<ReviewItem> = listOf(
-        ReviewItem(subject = SUB_AGR, content = "发展经济学 · 简答题", answer = "见笔记", dueDate = today, intervalDays = 7, repetitions = 2, mastery = 80),
-        ReviewItem(subject = SUB_EN, content = "核心词 List 1", answer = "见墨墨卡", dueDate = today, intervalDays = 4, repetitions = 1, mastery = 65),
-        ReviewItem(subject = SUB_ECO, content = "微观 · 需求的价格弹性", answer = "见笔记", dueDate = DateUtil.addDays(today, -1), intervalDays = 2, repetitions = 0, mastery = 40),
-        ReviewItem(subject = SUB_AGR, content = "农村社会学 · 农民与农村社会", answer = "见笔记", dueDate = DateUtil.addDays(today, -2), intervalDays = 1, repetitions = 0, mastery = 20)
+        ReviewItem(id = stableId("rev", "agr-simplify"), subject = SUB_AGR, content = "发展经济学 · 简答题", answer = "见笔记", dueDate = today, intervalDays = 7, repetitions = 2, mastery = 80),
+        ReviewItem(id = stableId("rev", "en-core-list1"), subject = SUB_EN, content = "核心词 List 1", answer = "见墨墨卡", dueDate = today, intervalDays = 4, repetitions = 1, mastery = 65),
+        ReviewItem(id = stableId("rev", "eco-price-elastic"), subject = SUB_ECO, content = "微观 · 需求的价格弹性", answer = "见笔记", dueDate = DateUtil.addDays(today, -1), intervalDays = 2, repetitions = 0, mastery = 40),
+        ReviewItem(id = stableId("rev", "agr-rural-society"), subject = SUB_AGR, content = "农村社会学 · 农民与农村社会", answer = "见笔记", dueDate = DateUtil.addDays(today, -2), intervalDays = 1, repetitions = 0, mastery = 20)
     )
 
     /** 连续打卡记录 */
     fun buildCheckIns(today: String, days: Int): List<CheckIn> =
         (1..days).map { i ->
-            CheckIn(date = DateUtil.addDays(today, -i), note = "", totalMinutes = 150 + (i * 13) % 120)
+            CheckIn(
+                id = stableId("check", DateUtil.addDays(today, -i)),
+                date = DateUtil.addDays(today, -i),
+                note = "",
+                totalMinutes = 150 + (i * 13) % 120
+            )
         }
+
+    /**
+     * 确定性主键：同样的输入在两台设备上得到同样的 id，
+     * 这样首次同步时种子数据不会因为自增序列不同而变成两份。
+     */
+    fun stableId(prefix: String, vararg parts: Any): Long {
+        val raw = (prefix + parts.joinToString("|")).hashCode().toLong() and 0x7FFFFFFF
+        // 限制在 1..9_000_000_000，与运行时生成的全局唯一 ID（时间戳量级）不冲突
+        return raw % 9_000_000_000L + 1L
+    }
 }

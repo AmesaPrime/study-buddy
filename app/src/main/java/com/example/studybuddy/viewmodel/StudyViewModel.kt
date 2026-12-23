@@ -13,14 +13,17 @@ import com.example.studybuddy.data.CheckIn
 import com.example.studybuddy.data.CloudClient
 import com.example.studybuddy.data.CloudSyncStore
 import com.example.studybuddy.data.ExamSetting
+import com.example.studybuddy.data.GlobalId
 import com.example.studybuddy.data.Milestone
 import com.example.studybuddy.data.PlanGoal
 import com.example.studybuddy.data.PlanStage
+import com.example.studybuddy.data.PointEvent
 import com.example.studybuddy.data.PomodoroSession
 import com.example.studybuddy.data.ProofShot
 import com.example.studybuddy.data.ReviewItem
 import com.example.studybuddy.data.Reward
 import com.example.studybuddy.data.SeedData
+import com.example.studybuddy.data.Tombstone
 import com.example.studybuddy.data.StudyCategory
 import com.example.studybuddy.data.StudyContract
 import com.example.studybuddy.data.StudyTask
@@ -226,22 +229,31 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun addTask(task: StudyTask) = viewModelScope.launch { dao.insertTask(task) }
+    fun addTask(task: StudyTask) = viewModelScope.launch {
+        dao.insertTask(
+            task.copy(
+                id = if (task.id == 0L) GlobalId.next() else task.id,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
 
     fun updateTask(task: StudyTask) = viewModelScope.launch {
-        dao.updateTask(task)
+        dao.updateTask(task.copy(updatedAt = System.currentTimeMillis()))
         lastMessage = "任务已更新"
     }
 
     fun deleteTask(task: StudyTask) = viewModelScope.launch {
         if (task.isDone) syncCategoryAndGoal(task.categoryId, -1)
         dao.deleteTask(task)
+        // 写墓碑，让另一台设备也删除这条任务
+        dao.insertTombstone(Tombstone(key = "tasks:${task.id}"))
     }
 
     /** 完成 / 取消完成：任务 → 分类进度 → 月度目标 → 积分 全部联动 */
     fun toggleTask(task: StudyTask) = viewModelScope.launch {
         val newDone = !task.isDone
-        dao.updateTask(task.copy(isDone = newDone))
+        dao.updateTask(task.copy(isDone = newDone, updatedAt = System.currentTimeMillis()))
         syncCategoryAndGoal(task.categoryId, if (newDone) 1 else -1)
         val gain = (if (task.isReview) 15 else 10) * (if (newDone) 1 else -1)
         adjustPoints(gain)
@@ -252,10 +264,20 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun syncCategoryAndGoal(categoryId: String, delta: Int) {
         if (categoryId.isBlank() || delta == 0) return
         dao.categoryById(categoryId)?.let { c ->
-            dao.updateCategory(c.copy(doneCount = (c.doneCount + delta).coerceAtLeast(0)))
+            dao.updateCategory(
+                c.copy(
+                    doneCount = (c.doneCount + delta).coerceAtLeast(0),
+                    updatedAt = System.currentTimeMillis()
+                )
+            )
         }
         dao.goalsOfCategory(categoryId).forEach { g ->
-            dao.updateGoal(g.copy(done = (g.done + delta).coerceAtLeast(0)))
+            dao.updateGoal(
+                g.copy(
+                    done = (g.done + delta).coerceAtLeast(0),
+                    updatedAt = System.currentTimeMillis()
+                )
+            )
         }
     }
 
@@ -268,8 +290,13 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
         val tasks = dao.tasksOnNow(date)
         val plan = Scheduler.reschedule(tasks, categories, planAdvice)
         val keepIds = plan.map { it.id }.toSet()
-        tasks.filter { !keepIds.contains(it.id) }.forEach { dao.deleteTask(it) }
-        plan.forEachIndexed { index, t -> dao.updateTask(t.copy(sortOrder = index)) }
+        tasks.filter { !keepIds.contains(it.id) }.forEach {
+            dao.deleteTask(it)
+            dao.insertTombstone(Tombstone(key = "tasks:${it.id}"))
+        }
+        plan.forEachIndexed { index, t ->
+            dao.updateTask(t.copy(sortOrder = index, updatedAt = System.currentTimeMillis()))
+        }
         refreshAdvice()
         lastMessage = "AI 已重排 ${date}：${plan.size} 项（建议 ${planAdvice.suggestCount} 项 / ${planAdvice.targetMinutes} 分钟）"
         onDone(lastMessage)
@@ -312,6 +339,7 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
                 Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
             dao.insertProof(
                 ProofShot(
+                    id = GlobalId.next(),
                     date = DateUtil.today(),
                     taskTitle = taskTitle,
                     imagePath = dataUrl
@@ -325,7 +353,7 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 计时结束后把本次专注分钟写回任务 */
     fun updateTaskMinutes(task: StudyTask, minutes: Int) = viewModelScope.launch {
-        dao.updateTask(task.copy(actualMinutes = minutes))
+        dao.updateTask(task.copy(actualMinutes = minutes, updatedAt = System.currentTimeMillis()))
     }
 
     /** 监督者远程指派任务 */
@@ -339,6 +367,7 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
         val order = dao.tasksOnNow(date).size
         dao.insertTask(
             StudyTask(
+                id = GlobalId.next(),
                 date = date,
                 subject = subject,
                 title = title,
@@ -383,14 +412,17 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- 学习种类 ----------------
     fun saveCategory(category: StudyCategory) = viewModelScope.launch {
-        dao.insertCategory(category)
+        dao.insertCategory(category.copy(updatedAt = System.currentTimeMillis()))
     }
 
     fun deleteCategory(category: StudyCategory) = viewModelScope.launch {
         dao.deleteCategory(category)
+        dao.insertTombstone(Tombstone(key = "categories:${category.id}"))
     }
 
-    fun savePlan(plan: PlanStage) = viewModelScope.launch { dao.insertPlan(plan) }
+    fun savePlan(plan: PlanStage) = viewModelScope.launch {
+        dao.insertPlan(plan.copy(updatedAt = System.currentTimeMillis()))
+    }
 
     /** 模板导入：重建学习种类 + 月度航道 + 周计划（仅监督人使用） */
     fun importTemplate(kind: String, onDone: (String) -> Unit = {}) = viewModelScope.launch {
@@ -414,16 +446,28 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------------- 月度目标 ----------------
-    fun saveGoal(goal: PlanGoal) = viewModelScope.launch { dao.updateGoal(goal) }
+    fun saveGoal(goal: PlanGoal) = viewModelScope.launch {
+        dao.updateGoal(goal.copy(updatedAt = System.currentTimeMillis()))
+    }
 
     // ---------------- 里程碑 / 奖品 ----------------
-    fun saveMilestone(m: Milestone) = viewModelScope.launch { dao.insertMilestone(m) }
+    fun saveMilestone(m: Milestone) = viewModelScope.launch {
+        dao.insertMilestone(m.copy(updatedAt = System.currentTimeMillis()))
+    }
 
-    fun deleteMilestone(m: Milestone) = viewModelScope.launch { dao.deleteMilestone(m) }
+    fun deleteMilestone(m: Milestone) = viewModelScope.launch {
+        dao.deleteMilestone(m)
+        dao.insertTombstone(Tombstone(key = "milestones:${m.id}"))
+    }
 
-    fun saveReward(r: Reward) = viewModelScope.launch { dao.insertReward(r) }
+    fun saveReward(r: Reward) = viewModelScope.launch {
+        dao.insertReward(r.copy(updatedAt = System.currentTimeMillis()))
+    }
 
-    fun deleteReward(r: Reward) = viewModelScope.launch { dao.deleteReward(r) }
+    fun deleteReward(r: Reward) = viewModelScope.launch {
+        dao.deleteReward(r)
+        dao.insertTombstone(Tombstone(key = "rewards:${r.id}"))
+    }
 
     /** 兑换奖品（扣积分） */
     fun redeem(reward: Reward, onResult: (String) -> Unit = {}) = viewModelScope.launch {
@@ -435,15 +479,25 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
             onResult("积分不够，再加油鸭")
             return@launch
         }
-        dao.updateReward(reward.copy(isRedeemed = true))
+        dao.updateReward(reward.copy(isRedeemed = true, updatedAt = System.currentTimeMillis()))
         adjustPoints(-reward.cost)
         onResult("已兑换「${reward.name}」· 扣 ${reward.cost} 分")
     }
 
     fun adjustPoints(delta: Int) {
-        val next = (_settings.value.points + delta).coerceAtLeast(0)
-        _settings.value = _settings.value.copy(points = next)
-        viewModelScope.launch { dao.saveSetting(_settings.value) }
+        if (delta == 0) return
+        viewModelScope.launch {
+            // 记录一条积分流水（全局唯一 id），多设备并发时按事件累加而不是互相覆盖
+            dao.insertPointEvent(
+                PointEvent(
+                    id = "pe_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}",
+                    delta = delta
+                )
+            )
+            val total = CloudSyncStore.POINT_BASE + dao.allPointEvents().sumOf { it.delta }
+            _settings.value = _settings.value.copy(points = total)
+            dao.saveSetting(_settings.value)
+        }
     }
 
     fun setSupervisor(flag: Boolean) {
@@ -457,8 +511,13 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------------- 复习（SM-2 简化算法） ----------------
-    fun addReview(item: ReviewItem) = viewModelScope.launch { dao.insertReview(item) }
-    fun deleteReview(item: ReviewItem) = viewModelScope.launch { dao.deleteReview(item) }
+    fun addReview(item: ReviewItem) = viewModelScope.launch {
+        dao.insertReview(item.copy(id = if (item.id == 0L) GlobalId.next() else item.id))
+    }
+    fun deleteReview(item: ReviewItem) = viewModelScope.launch {
+        dao.deleteReview(item)
+        dao.insertTombstone(Tombstone(key = "review_items:${item.id}"))
+    }
 
     fun review(item: ReviewItem, result: ReviewResult) = viewModelScope.launch {
         val ef0 = item.easeFactor
@@ -489,7 +548,8 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
                 repetitions = reps,
                 easeFactor = ef,
                 mastery = mastery,
-                dueDate = DateUtil.addDays(DateUtil.today(), interval)
+                dueDate = DateUtil.addDays(DateUtil.today(), interval),
+                updatedAt = System.currentTimeMillis()
             )
         )
         val gain = when (result) {
@@ -517,10 +577,19 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- 打卡 / 专注 / 契约 ----------------
     fun checkIn(minutes: Int, note: String) = viewModelScope.launch {
-        dao.insertCheckIn(CheckIn(date = DateUtil.today(), note = note, totalMinutes = minutes))
+        dao.insertCheckIn(
+            CheckIn(
+                id = GlobalId.next(),
+                date = DateUtil.today(),
+                note = note,
+                totalMinutes = minutes
+            )
+        )
     }
 
-    fun addSession(session: PomodoroSession) = viewModelScope.launch { dao.insertSession(session) }
+    fun addSession(session: PomodoroSession) = viewModelScope.launch {
+        dao.insertSession(session.copy(id = if (session.id == 0L) GlobalId.next() else session.id))
+    }
     fun deleteSession(session: PomodoroSession) = viewModelScope.launch { dao.deleteSession(session) }
 
     fun saveContract(contract: StudyContract) = viewModelScope.launch { dao.insertContract(contract) }
@@ -554,11 +623,7 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** 业务状态指纹：排除含时间戳的 focusLive，避免心跳造成两端无限互相推送 */
-    private fun fingerprint(state: JSONObject): String {
-        val copy = JSONObject(state.toString())
-        copy.remove("focusLive")
-        return copy.toString()
-    }
+    private fun fingerprint(state: JSONObject): String = CloudSyncStore.canonicalFingerprint(state)
 
     private fun status(kind: String, text: String) {
         _cloudStatus.value = CloudStatus(kind, text, cloudClient.isLoggedIn, cloudClient.loggedInPhone ?: "")
@@ -584,13 +649,23 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
         if (syncing) { pendingSync = true; return }
         syncing = true
         try {
-            val state = withContext(Dispatchers.IO) { CloudSyncStore.pack(dao, currentFocusLiveJson()) }
-            val fp = fingerprint(state)
-            val focus = state.optJSONObject("focusLive")?.toString() ?: ""
-            if (fp == lastSyncedFingerprint && (!pushFocus || focus == lastSyncedFocus)) return
+            val localState = withContext(Dispatchers.IO) {
+                CloudSyncStore.pack(dao, currentFocusLiveJson())
+            }
             val cur = withContext(Dispatchers.IO) { cloudClient.selectState() }
             if (!cur.ok) { status("error", cur.error ?: "同步失败"); return }
             val row = cur.data
+
+            // 与云端当前内容合并后再上传，避免用旧数据覆盖另一台设备的新改动
+            val state = if (row == null) localState
+            else CloudSyncStore.mergeStates(localState, row.state)
+
+            val fp = fingerprint(state)
+            val focus = state.optJSONObject("focusLive")?.toString() ?: ""
+            if (row != null && fp == lastSyncedFingerprint &&
+                (!pushFocus || focus == lastSyncedFocus)
+            ) return
+
             if (row == null) {
                 val ins = withContext(Dispatchers.IO) { cloudClient.insertState(state) }
                 if (!ins.ok) { status("error", ins.error ?: "初始化云端失败"); return }
@@ -603,8 +678,9 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
                 if (!upd.ok && upd.error == "CONFLICT") {
                     val again = withContext(Dispatchers.IO) { cloudClient.selectState() }
                     if (again.ok && again.data != null) {
+                        val merged = CloudSyncStore.mergeStates(localState, again.data.state)
                         rev = again.data.rev
-                        upd = withContext(Dispatchers.IO) { cloudClient.updateState(again.data.id, rev, state) }
+                        upd = withContext(Dispatchers.IO) { cloudClient.updateState(again.data.id, rev, merged) }
                     }
                 }
                 if (!upd.ok) { status("error", upd.error ?: "上传失败"); return }
@@ -635,10 +711,16 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
         }
         cloudRowId = row.id
         cloudRev = row.rev
-        val (_, fl) = CloudSyncStore.apply(AppDatabase.get(getApplication()), dao, row.state)
+        // 合并远端与本地后再落库，避免用远端旧数据覆盖本地刚做的改动
+        val localState = withContext(Dispatchers.IO) {
+            CloudSyncStore.pack(dao, currentFocusLiveJson())
+        }
+        val merged = CloudSyncStore.mergeStates(localState, row.state)
+        val (setting, fl) = CloudSyncStore.apply(AppDatabase.get(getApplication()), dao, merged)
+        if (setting != null) _settings.value = setting
         applyRemoteFocus(fl)
-        lastSyncedFingerprint = fingerprint(row.state)
-        lastSyncedFocus = row.state.optJSONObject("focusLive")?.toString() ?: ""
+        lastSyncedFingerprint = fingerprint(merged)
+        lastSyncedFocus = merged.optJSONObject("focusLive")?.toString() ?: ""
         suppressSync = true
         try {
             refreshAdvice()
@@ -647,6 +729,8 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
             suppressSync = false
         }
         syncReady = true
+        // 合并后的结果若与云端不同（例如本地有更新的数据），回传一次
+        if (fingerprint(merged) != fingerprint(row.state)) pushState(silent = true)
     }
 
     private suspend fun startCloudSync() {
@@ -684,10 +768,16 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 suppressSync = true
                 try {
-                    val (_, fl) = CloudSyncStore.apply(AppDatabase.get(getApplication()), dao, row.state)
+                    // 同样按记录合并，避免远端旧数据覆盖本地新改动
+                    val localState = withContext(Dispatchers.IO) {
+                        CloudSyncStore.pack(dao, currentFocusLiveJson())
+                    }
+                    val merged = CloudSyncStore.mergeStates(localState, row.state)
+                    val (setting, fl) = CloudSyncStore.apply(AppDatabase.get(getApplication()), dao, merged)
+                    if (setting != null) _settings.value = setting
                     applyRemoteFocus(fl)
-                    lastSyncedFingerprint = fp
-                    lastSyncedFocus = row.state.optJSONObject("focusLive")?.toString() ?: ""
+                    lastSyncedFingerprint = fingerprint(merged)
+                    lastSyncedFocus = merged.optJSONObject("focusLive")?.toString() ?: ""
                     refreshAdvice()
                     delay(200)
                 } finally {

@@ -287,4 +287,55 @@ interface StudyDao {
 
     @Query("DELETE FROM proof_shots")
     suspend fun clearProofs()
+
+    // ---------- 积分流水 ----------
+    @Query("SELECT * FROM point_events")
+    suspend fun allPointEvents(): List<PointEvent>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPointEvent(event: PointEvent)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPointEvents(events: List<PointEvent>)
+
+    @Query("DELETE FROM point_events")
+    suspend fun clearPointEvents()
+
+    // ---------- 删除墓碑 ----------
+    @Query("SELECT * FROM tombstones")
+    suspend fun allTombstones(): List<Tombstone>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTombstone(t: Tombstone)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTombstones(list: List<Tombstone>)
+
+    @Query("DELETE FROM tombstones")
+    suspend fun clearTombstones()
+
+    // ---------- 墓碑清理（删除动作同步后移除本地记录） ----------
+    @Query(
+        "DELETE FROM tasks WHERE updatedAt < (SELECT deletedAt FROM tombstones " +
+            "WHERE tombstones.key = 'tasks:' || tasks.id)"
+    )
+    suspend fun deleteTombstonedTasks()
+
+    @Query(
+        "DELETE FROM milestones WHERE updatedAt < (SELECT deletedAt FROM tombstones " +
+            "WHERE tombstones.key = 'milestones:' || milestones.id)"
+    )
+    suspend fun deleteTombstonedMilestones()
+
+    @Query(
+        "DELETE FROM rewards WHERE updatedAt < (SELECT deletedAt FROM tombstones " +
+            "WHERE tombstones.key = 'rewards:' || rewards.id)"
+    )
+    suspend fun deleteTombstonedRewards()
+
+    @Query(
+        "DELETE FROM review_items WHERE updatedAt < (SELECT deletedAt FROM tombstones " +
+            "WHERE tombstones.key = 'review_items:' || review_items.id)"
+    )
+    suspend fun deleteTombstonedReviews()
 }

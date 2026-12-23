@@ -81,12 +81,40 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
+// 积分流水表（多设备并发积分合并）
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS point_events (" +
+                "id TEXT NOT NULL, delta INTEGER NOT NULL, timestamp INTEGER NOT NULL, PRIMARY KEY(id))"
+        )
+    }
+}
+
+// 多端合并：记录最后修改时间 + 删除墓碑表
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE tasks ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE categories ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE milestones ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE rewards ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE review_items ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE plans ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE plan_goals ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS tombstones (" +
+                "key TEXT NOT NULL, deletedAt INTEGER NOT NULL, PRIMARY KEY(key))"
+        )
+    }
+}
+
 @Database(
     entities = [StudyTask::class, ReviewItem::class, CheckIn::class,
         PomodoroSession::class, StudyContract::class, ExamSetting::class,
         StudyCategory::class, PlanStage::class, PlanGoal::class,
-        Milestone::class, Reward::class, ProofShot::class],
-    version = 4,
+        Milestone::class, Reward::class, ProofShot::class, PointEvent::class,
+        Tombstone::class],
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -103,7 +131,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "study_buddy.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .build()
                 INSTANCE = db
                 db
