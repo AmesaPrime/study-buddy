@@ -179,11 +179,24 @@ interface StudyDao {
     @Query("SELECT * FROM pomodoro_sessions ORDER BY timestamp DESC")
     fun allSessions(): Flow<List<PomodoroSession>>
 
+    @Query("SELECT * FROM pomodoro_sessions WHERE date = :date")
+    suspend fun sessionsOnNow(date: String): List<PomodoroSession>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSession(session: PomodoroSession)
 
     @Delete
     suspend fun deleteSession(session: PomodoroSession)
+
+    // ---------- 留痕 ----------
+    @Query("SELECT * FROM proof_shots ORDER BY createdAt DESC")
+    fun allProofs(): Flow<List<ProofShot>>
+
+    @Query("SELECT * FROM proof_shots WHERE date = :date ORDER BY createdAt DESC")
+    fun proofsOn(date: String): Flow<List<ProofShot>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertProof(proof: ProofShot)
 
     // ---------- 契约 ----------
     @Query("SELECT * FROM contracts WHERE isActive = 1 ORDER BY id DESC LIMIT 1")

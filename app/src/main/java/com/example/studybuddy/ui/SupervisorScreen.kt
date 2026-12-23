@@ -8,15 +8,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.studybuddy.data.StudyCategory
 import com.example.studybuddy.viewmodel.DateUtil
 import com.example.studybuddy.viewmodel.StudyViewModel
 
@@ -32,7 +36,10 @@ fun SupervisorScreen(vm: StudyViewModel) {
     val reviews by vm.allReviews.collectAsState(initial = emptyList())
     val settings by vm.settings.collectAsState()
     val advice = vm.advice
+    val proofs by vm.allProofs.collectAsState(initial = emptyList())
     val context = LocalContext.current
+    var showAssign by remember { mutableStateOf(false) }
+    var showReport by remember { mutableStateOf(false) }
 
     val today = DateUtil.today()
     val doneCount = tasks.count { it.isDone }
@@ -303,15 +310,19 @@ fun SupervisorScreen(vm: StudyViewModel) {
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(Harmony.Card)
                                     .clickable {
-                                        if (action.first == "重排每日任务") {
-                                            vm.aiReschedule(today) { msg ->
-                                                android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                                        when (action.first) {
+                                            "重排每日任务" -> {
+                                                vm.aiReschedule(today) { msg ->
+                                                    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                                                }
                                             }
-                                        } else if (action.first == "调整积分") {
-                                            vm.adjustPoints(50)
-                                            android.widget.Toast.makeText(context, "积分 +50", android.widget.Toast.LENGTH_SHORT).show()
-                                        } else {
-                                            android.widget.Toast.makeText(
+                                            "调整积分" -> {
+                                                vm.adjustPoints(50)
+                                                android.widget.Toast.makeText(context, "积分 +50", android.widget.Toast.LENGTH_SHORT).show()
+                                            }
+                                            "远程指派任务" -> showAssign = true
+                                            "导出周报" -> showReport = true
+                                            else -> android.widget.Toast.makeText(
                                                 context,
                                                 "${action.first} · 已执行（示例）",
                                                 android.widget.Toast.LENGTH_SHORT
@@ -339,28 +350,29 @@ fun SupervisorScreen(vm: StudyViewModel) {
         }
 
         item {
-            SectionTitle("截图留痕", "今日 4 张") {}
+            SectionTitle("拍照留痕", "今日 ${proofs.count { it.date == today }} 张") {}
         }
 
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                repeat(4) { index ->
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        Harmony.BluePale,
-                                        Harmony.PinkPale,
-                                        Harmony.PurplePale,
-                                        Harmony.MintPale
-                                    )
-                                )
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) { Text("✓", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+        if (proofs.isEmpty()) {
+            item {
+                HarmonyCard {
+                    Text(
+                        "还没有留痕照片。她在专注页点「完成」时会自动弹相机拍一张，这里就能看到。",
+                        fontSize = 10.sp,
+                        color = Harmony.Ink2,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
+        } else {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    proofs.take(5).forEach { p ->
+                        ProofThumb(path = p.imagePath, title = p.taskTitle)
+                    }
                 }
             }
         }
@@ -384,6 +396,161 @@ fun SupervisorScreen(vm: StudyViewModel) {
                     color = Harmony.Orange,
                     fontWeight = FontWeight.Bold
                 )
+            }
+        }
+    }
+    if (showAssign) {
+        AssignTaskDialog(context, vm, categories)
+    }
+    if (showReport) {
+        WeeklyReportDialog(context, vm)
+    }
+}
+
+
+/** 远程指派任务：直接写进今天的任务列表 */
+@Composable
+private fun AssignTaskDialog(
+    context: android.content.Context,
+    vm: StudyViewModel,
+    categories: List<StudyCategory>
+) {
+    var show by remember { mutableStateOf(true) }
+    var title by remember { mutableStateOf("") }
+    var minutes by remember { mutableStateOf("45") }
+    var subject by remember { mutableStateOf("英语二") }
+    var categoryId by remember { mutableStateOf("") }
+    if (!show) return
+
+    androidx.compose.ui.window.Dialog(onDismissRequest = { show = false }) {
+        Surface(shape = RoundedCornerShape(20.dp), color = Harmony.Bg, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text("远程指派任务", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "指派后立刻出现在她今天的任务列表里",
+                    fontSize = 10.sp,
+                    color = Harmony.Ink2
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("任务内容") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = minutes,
+                        onValueChange = { minutes = it.filter { c -> c.isDigit() } },
+                        label = { Text("时长(分钟)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    OutlinedTextField(
+                        value = categoryId,
+                        onValueChange = { categoryId = it },
+                        label = { Text("学习种类ID") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("英语二", "865 经济学", "342 农学", "政治").forEach { s ->
+                        Pill(text = s, color = Harmony.subjectColor(s), selected = subject == s) {
+                            subject = s
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { show = false },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(50)
+                    ) { Text("取消") }
+                    Button(
+                        onClick = {
+                            vm.addTaskOn(
+                                date = DateUtil.today(),
+                                title = title.ifBlank { "监督人指定任务" },
+                                minutes = minutes.toIntOrNull() ?: 45,
+                                subject = subject,
+                                categoryId = categoryId
+                            )
+                            android.widget.Toast.makeText(
+                                context,
+                                "已指派到她今天的任务",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                            show = false
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = Harmony.Blue)
+                    ) { Text("指派") }
+                }
+            }
+        }
+    }
+}
+
+/** 本周学习报告：生成文本并可复制 */
+@Composable
+private fun WeeklyReportDialog(context: android.content.Context, vm: StudyViewModel) {
+    var show by remember { mutableStateOf(true) }
+    var text by remember { mutableStateOf("正在统计…") }
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+
+    LaunchedEffect(Unit) {
+        text = try {
+            vm.buildWeeklyReport()
+        } catch (e: Exception) {
+            "报告生成失败：${e.message}"
+        }
+    }
+    if (!show) return
+
+    androidx.compose.ui.window.Dialog(onDismissRequest = { show = false }) {
+        Surface(shape = RoundedCornerShape(20.dp), color = Harmony.Bg, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text("本周学习报告", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text,
+                    fontSize = 11.sp,
+                    color = Harmony.Ink,
+                    lineHeight = 18.sp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Harmony.Card)
+                        .padding(12.dp)
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(text))
+                            android.widget.Toast.makeText(context, "报告已复制", android.widget.Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(50)
+                    ) { Text("复制") }
+                    Button(
+                        onClick = { show = false },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = Harmony.Blue)
+                    ) { Text("关闭") }
+                }
             }
         }
     }

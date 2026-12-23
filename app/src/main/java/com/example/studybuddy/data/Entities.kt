@@ -144,3 +144,13 @@ data class ExamSetting(
     val loadGrowth: Int = 8,
     val targetTaskCount: Int = 6
 )
+
+// 拍照留痕（任务完成时拍的学习证据，监督者端可见）
+@Entity(tableName = "proof_shots")
+data class ProofShot(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val date: String,
+    val taskTitle: String = "",
+    val imagePath: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)

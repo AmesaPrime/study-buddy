@@ -37,6 +37,9 @@ import androidx.compose.ui.unit.sp
 import com.example.studybuddy.data.StudyTask
 import com.example.studybuddy.viewmodel.DateUtil
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
 // ---------------- 基础动效与容器 ----------------
 
@@ -663,4 +666,121 @@ private fun decodeUri(context: Context, uri: String): ImageBitmap? = try {
     }?.asImageBitmap()
 } catch (e: Exception) {
     null
+}
+
+
+/** 艾宾浩斯复习自评卡：忘了 / 模糊 / 认识 三档 */
+@Composable
+fun ReviewCard(
+    title: String,
+    subject: String,
+    intervalDays: Int,
+    repetitions: Int,
+    mastery: Int,
+    onRate: (Int) -> Unit
+) {
+    HarmonyCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(26.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(Harmony.OrangePale),
+                contentAlignment = Alignment.Center
+            ) { Text("🔁", fontSize = 13.sp) }
+            Spacer(Modifier.width(9.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "$subject · 已复习 $repetitions 次 · 当前间隔 ${intervalDays} 天 · 掌握度 $mastery%",
+                    fontSize = 9.sp,
+                    color = Harmony.Ink2
+                )
+            }
+        }
+        Spacer(Modifier.height(9.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            RateButton("忘了", Harmony.Red, Modifier.weight(1f)) { onRate(0) }
+            RateButton("模糊", Harmony.Orange, Modifier.weight(1f)) { onRate(1) }
+            RateButton("认识", Harmony.Mint, Modifier.weight(1f)) { onRate(2) }
+        }
+        Spacer(Modifier.height(5.dp))
+        Text(
+            "认识 → 间隔拉长；模糊 → 间隔缩短；忘了 → 明天再来 · 次数不限",
+            fontSize = 9.sp,
+            color = Harmony.Ink2,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun RateButton(
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(color.copy(alpha = 0.12f))
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = color)
+    }
+}
+
+/** 读取本地文件图片（留痕照片） */
+@Composable
+fun rememberFileImage(path: String): ImageBitmap? {
+    var bitmap by remember(path) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(path) {
+        bitmap = withContext(Dispatchers.IO) {
+            try {
+                val file = File(path)
+                if (file.exists()) BitmapFactory.decodeFile(path)?.asImageBitmap() else null
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
+    return bitmap
+}
+
+/** 留痕缩略图 */
+@Composable
+fun ProofThumb(path: String, title: String, modifier: Modifier = Modifier) {
+    val image = rememberFileImage(path)
+    Column(modifier = modifier.width(62.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .size(62.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Harmony.BluePale),
+            contentAlignment = Alignment.Center
+        ) {
+            if (image != null) {
+                Image(
+                    bitmap = image,
+                    contentDescription = title,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Text("🖼", fontSize = 20.sp)
+            }
+        }
+        Spacer(Modifier.height(3.dp))
+        Text(
+            title.ifBlank { "留痕" },
+            fontSize = 8.sp,
+            color = Harmony.Ink2,
+            maxLines = 1,
+            textAlign = TextAlign.Center
+        )
+    }
 }

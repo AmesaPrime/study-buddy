@@ -1,6 +1,7 @@
 package com.example.studybuddy.viewmodel
 
 import android.app.Application
+import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,6 +14,7 @@ import com.example.studybuddy.data.Milestone
 import com.example.studybuddy.data.PlanGoal
 import com.example.studybuddy.data.PlanStage
 import com.example.studybuddy.data.PomodoroSession
+import com.example.studybuddy.data.ProofShot
 import com.example.studybuddy.data.ReviewItem
 import com.example.studybuddy.data.Reward
 import com.example.studybuddy.data.SeedData
@@ -24,6 +26,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.io.File
+import java.io.FileOutputStream
 
 class StudyViewModel(app: Application) : AndroidViewModel(app) {
     private val dao = AppDatabase.get(app).dao()
@@ -42,6 +46,7 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
     val allCheckIns: Flow<List<CheckIn>> = dao.allCheckIns()
     val todaySessions: Flow<List<PomodoroSession>> = dao.sessionsOn(DateUtil.today())
     val allSessions: Flow<List<PomodoroSession>> = dao.allSessions()
+    val allProofs: Flow<List<ProofShot>> = dao.allProofs()
     val activeContract: Flow<StudyContract?> = dao.activeContract()
     val allContracts: Flow<List<StudyContract>> = dao.allContracts()
 
@@ -186,6 +191,87 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
             .sortedBy { it.date }
     }
 
+    // ---------------- 拍照留痕 ----------------
+    /** 保存一张学习留痕照片到手机内部存储，监督者端能看到 */
+    fun saveProof(bitmap: Bitmap, taskTitle: String) = viewModelScope.launch {
+        try {
+            val dir = File(getApplication<Application>().filesDir, "proofs")
+            if (!dir.exists()) dir.mkdirs()
+            val file = File(dir, "proof_${System.currentTimeMillis()}.jpg")
+            FileOutputStream(file).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
+            }
+            dao.insertProof(
+                ProofShot(
+                    date = DateUtil.today(),
+                    taskTitle = taskTitle,
+                    imagePath = file.absolutePath
+                )
+            )
+            lastMessage = "拍照留痕已保存 · 监督者端可见"
+        } catch (e: Exception) {
+            lastMessage = "留痕保存失败：${e.message}"
+        }
+    }
+
+    /** 计时结束后把本次专注分钟写回任务 */
+    fun updateTaskMinutes(task: StudyTask, minutes: Int) = viewModelScope.launch {
+        dao.updateTask(task.copy(actualMinutes = minutes))
+    }
+
+    /** 监督者远程指派任务 */
+    fun addTaskOn(
+        date: String,
+        title: String,
+        minutes: Int,
+        subject: String,
+        categoryId: String
+    ) = viewModelScope.launch {
+        val order = dao.tasksOnNow(date).size
+        dao.insertTask(
+            StudyTask(
+                date = date,
+                subject = subject,
+                title = title,
+                estimatedMinutes = minutes,
+                isDone = false,
+                sortOrder = order,
+                categoryId = categoryId,
+                difficulty = 2
+            )
+        )
+        refreshAdvice()
+        lastMessage = "已指派任务到 $date · ${title.trim()}"
+    }
+
+    /** 本周学习报告（纯文本，可复制） */
+    suspend fun buildWeeklyReport(): String {
+        val today = DateUtil.today()
+        val from = DateUtil.addDays(today, -6)
+        val tasks = dao.tasksBetweenNow(from, today)
+        val done = tasks.count { it.isDone }
+        val minutes = tasks.filter { it.isDone }.sumOf { it.estimatedMinutes }
+        val perSubject = tasks.groupBy { it.subject }
+            .map { (s, l) -> "$s ${l.count { it.isDone }}/${l.size}" }
+            .joinToString("   ")
+        val todaySessions = dao.sessionsOnNow(today)
+        val catSum = categoriesNow().sumOf { it.doneCount }
+        return buildString {
+            appendLine("考研督学 · 本周学习报告")
+            appendLine("统计区间：$from ~ $today")
+            appendLine("完成任务：$done / ${tasks.size}")
+            appendLine("任务时长：$minutes 分钟")
+            appendLine("分科目进度：$perSubject")
+            appendLine("今日番茄：${todaySessions.size} 个")
+            appendLine("累计知识点：$catSum 个")
+            append("生成时间：$today")
+        }
+    }
+
+    fun clearMessage() {
+        lastMessage = ""
+    }
+
     // ---------------- 学习种类 ----------------
     fun saveCategory(category: StudyCategory) = viewModelScope.launch {
         dao.insertCategory(category)
@@ -297,6 +383,27 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
                 dueDate = DateUtil.addDays(DateUtil.today(), interval)
             )
         )
+        val gain = when (result) {
+            ReviewResult.KNOWN -> 15
+            ReviewResult.FUZZY -> 8
+            ReviewResult.FORGOT -> 3
+        }
+        adjustPoints(gain)
+        lastMessage = when (result) {
+            ReviewResult.KNOWN -> "记住啦！下次 +${interval} 天 · +$gain 分"
+            ReviewResult.FUZZY -> "有点模糊，下次 +${interval} 天 · +$gain 分"
+            ReviewResult.FORGOT -> "没关系，明天再来一次 · +$gain 分"
+        }
+    }
+
+    /** 复习自评入口（0 忘了 / 1 模糊 / 2 认识） */
+    fun rateReview(item: ReviewItem, choice: Int) {
+        val result = when (choice) {
+            2 -> ReviewResult.KNOWN
+            1 -> ReviewResult.FUZZY
+            else -> ReviewResult.FORGOT
+        }
+        review(item, result)
     }
 
     // ---------------- 打卡 / 专注 / 契约 ----------------

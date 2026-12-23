@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import com.example.studybuddy.data.StudyTask
 import com.example.studybuddy.viewmodel.DateUtil
 import com.example.studybuddy.viewmodel.StudyViewModel
@@ -33,6 +34,15 @@ fun TodayScreen(vm: StudyViewModel, onGoFocus: () -> Unit) {
     val advice = vm.advice
     val context = LocalContext.current
     var editingTask by remember { mutableStateOf<StudyTask?>(null) }
+    val reviewItems by vm.dueReviews.collectAsState(initial = emptyList())
+
+    // 操作反馈横幅，3.5 秒后自动消失
+    LaunchedEffect(vm.lastMessage) {
+        if (vm.lastMessage.isNotBlank()) {
+            delay(3500)
+            vm.clearMessage()
+        }
+    }
 
     val examDate = settings.examDate
     val daysLeft = if (examDate.isNotBlank()) DateUtil.daysUntil(examDate)?.toInt() else null
@@ -40,7 +50,7 @@ fun TodayScreen(vm: StudyViewModel, onGoFocus: () -> Unit) {
     val progress = if (tasks.isEmpty()) 0f else doneCount.toFloat() / tasks.size
     val focusMinutes = sessions.sumOf { it.minutes } + checkIns.sumOf { it.totalMinutes }
     val streak = DateUtil.streak(allCheckIns.map { it.date }.toSet())
-    val dueReviews = tasks.count { it.isReview && !it.isDone }
+    val dueReviewCount = tasks.count { it.isReview && !it.isDone }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -107,7 +117,7 @@ fun TodayScreen(vm: StudyViewModel, onGoFocus: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ProgressStat("专注时长", "${focusMinutes / 60}h ${focusMinutes % 60}m", Harmony.Blue, Modifier.weight(1f))
                         ProgressStat("连续打卡", "$streak 天", Harmony.Pink, Modifier.weight(1f))
-                        ProgressStat("待复习", "$dueReviews 条", Harmony.Ink, Modifier.weight(1f))
+                        ProgressStat("待复习", "$dueReviewCount 条", Harmony.Ink, Modifier.weight(1f))
                     }
                 }
             }
@@ -151,6 +161,24 @@ fun TodayScreen(vm: StudyViewModel, onGoFocus: () -> Unit) {
         }
 
         item {
+            AnimatedVisibility(visible = vm.lastMessage.isNotBlank()) {
+                HarmonyCard(color = Harmony.MintPale) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("🎉", fontSize = 16.sp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            vm.lastMessage,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Harmony.Mint,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
             EnterAnimation(delayMs = 100) {
                 SectionTitle("今日任务", "${tasks.size} 项") {}
             }
@@ -179,6 +207,24 @@ fun TodayScreen(vm: StudyViewModel, onGoFocus: () -> Unit) {
                         },
                         onToggle = { vm.toggleTask(task) },
                         onEdit = { editingTask = task }
+                    )
+                }
+            }
+        }
+
+        if (reviewItems.isNotEmpty()) {
+            item(key = "sec_review") {
+                SectionTitle("今日复习", "艾宾浩斯 · 次数不限") {}
+            }
+            items(reviewItems, key = { it.id }) { r ->
+                EnterAnimation {
+                    ReviewCard(
+                        title = r.content,
+                        subject = r.subject,
+                        intervalDays = r.intervalDays,
+                        repetitions = r.repetitions,
+                        mastery = r.mastery,
+                        onRate = { choice -> vm.rateReview(r, choice) }
                     )
                 }
             }

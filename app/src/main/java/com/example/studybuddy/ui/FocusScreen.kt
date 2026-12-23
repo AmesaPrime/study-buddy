@@ -1,5 +1,7 @@
 package com.example.studybuddy.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -46,6 +48,24 @@ fun FocusScreen(vm: StudyViewModel) {
     var seconds by remember { mutableIntStateOf(0) }
     var running by remember { mutableStateOf(false) }
     var locked by remember { mutableStateOf(true) }
+
+    // 完成时弹相机拍照，作为学习留痕（监督者端可见）
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
+        if (bmp != null) {
+            vm.saveProof(bmp, task?.title ?: "")
+            android.widget.Toast.makeText(
+                context,
+                "留痕已保存 · 监督者端能看到",
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+        } else {
+            android.widget.Toast.makeText(
+                context,
+                "已取消拍照",
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
 
     LaunchedEffect(task?.id) {
         seconds = 0
@@ -162,6 +182,8 @@ fun FocusScreen(vm: StudyViewModel) {
                         onClick = {
                             if (task != null) {
                                 val spent = (seconds / 60).coerceAtLeast(1)
+                                // 把本次专注时长写回任务（之前一直显示 0min）
+                                vm.updateTaskMinutes(task, spent)
                                 vm.addSession(
                                     PomodoroSession(
                                         date = DateUtil.today(),
@@ -170,14 +192,11 @@ fun FocusScreen(vm: StudyViewModel) {
                                     )
                                 )
                                 if (!task.isDone) vm.toggleTask(task)
-                                android.widget.Toast.makeText(
-                                    context,
-                                    "完成留痕已上传 · 进度与积分已同步",
-                                    android.widget.Toast.LENGTH_SHORT
-                                ).show()
+                                running = false
+                                seconds = 0
+                                // 弹相机拍一张学习留痕
+                                cameraLauncher.launch(null)
                             }
-                            running = false
-                            seconds = 0
                         },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(50),
