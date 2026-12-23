@@ -353,28 +353,11 @@ fun SupervisorScreen(vm: StudyViewModel) {
             SectionTitle("拍照留痕", "今日 ${proofs.count { it.date == today }} 张") {}
         }
 
-        if (proofs.isEmpty()) {
-            item {
-                HarmonyCard {
-                    Text(
-                        "还没有留痕照片。她在专注页点「完成」时会自动弹相机拍一张，这里就能看到。",
-                        fontSize = 10.sp,
-                        color = Harmony.Ink2,
-                        lineHeight = 16.sp
-                    )
-                }
-            }
-        } else {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    proofs.take(5).forEach { p ->
-                        ProofThumb(path = p.imagePath, title = p.taskTitle)
-                    }
-                }
-            }
+        item {
+            ProofGallery(
+                proofs = proofs,
+                emptyText = "还没有留痕照片。她在专注页点「完成」时会自动弹相机拍一张，两端都能看到。"
+            )
         }
 
         item {

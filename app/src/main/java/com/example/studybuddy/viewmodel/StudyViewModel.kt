@@ -208,7 +208,7 @@ class StudyViewModel(app: Application) : AndroidViewModel(app) {
                     imagePath = file.absolutePath
                 )
             )
-            lastMessage = "拍照留痕已保存 · 监督者端可见"
+            lastMessage = "拍照留痕已保存 · 今日页与监督端都能看到"
         } catch (e: Exception) {
             lastMessage = "留痕保存失败：${e.message}"
         }

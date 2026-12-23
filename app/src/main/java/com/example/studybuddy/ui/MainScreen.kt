@@ -1,9 +1,10 @@
 package com.example.studybuddy.ui
 
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -18,15 +19,17 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -60,6 +63,29 @@ fun MainScreen(vm: StudyViewModel) {
 
     Scaffold(
         containerColor = Harmony.Bg,
+        topBar = {
+            val navBackStackEntry by navController.currentBackStackEntryAsState()
+            if (navBackStackEntry?.destination?.route != "cloud") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Harmony.Card)
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "☁️ 跨手机实时同步",
+                        color = Harmony.Ink2,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { navController.navigate("cloud") }) {
+                        Text("进入云同步 →", color = Harmony.Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        },
         bottomBar = {
             NavigationBar(
                 containerColor = Harmony.Card,
@@ -81,12 +107,13 @@ fun MainScreen(vm: StudyViewModel) {
                             indicatorColor = Harmony.BluePale
                         ),
                         onClick = {
-                            navController.navigate(tab.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
+                            // 目标页面已在返回栈中时直接回退，避免 popUpTo(start) + restoreState
+                            // 在 navigation-compose 2.7.7 下从「专注」回「今日」卡住/无法进入
+                            val popped = navController.popBackStack(tab.route, inclusive = false)
+                            if (!popped) {
+                                navController.navigate(tab.route) {
+                                    launchSingleTop = true
                                 }
-                                launchSingleTop = true
-                                restoreState = true
                             }
                         }
                     )
@@ -98,22 +125,10 @@ fun MainScreen(vm: StudyViewModel) {
             navController = navController,
             startDestination = "today",
             modifier = Modifier.padding(innerPadding),
-            enterTransition = {
-                fadeIn(animationSpec = tween(250)) +
-                    slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(250))
-            },
-            exitTransition = {
-                fadeOut(animationSpec = tween(200)) +
-                    slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(200))
-            },
-            popEnterTransition = {
-                fadeIn(animationSpec = tween(250)) +
-                    slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(250))
-            },
-            popExitTransition = {
-                fadeOut(animationSpec = tween(200)) +
-                    slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(200))
-            }
+            enterTransition = { fadeIn() },
+            exitTransition = { fadeOut() },
+            popEnterTransition = { fadeIn() },
+            popExitTransition = { fadeOut() }
         ) {
             composable("sup") { SupervisorScreen(vm) }
             composable("today") { TodayScreen(vm, onGoFocus = { navController.navigate("focus") }) }
@@ -121,6 +136,7 @@ fun MainScreen(vm: StudyViewModel) {
             composable("focus") { FocusScreen(vm) }
             composable("progress") { ProgressScreen(vm) }
             composable("me") { MeScreen(vm) }
+            composable("cloud") { CloudScreen(onBack = { navController.popBackStack() }) }
         }
     }
 }

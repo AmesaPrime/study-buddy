@@ -10,7 +10,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
@@ -34,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.studybuddy.data.ProofShot
 import com.example.studybuddy.data.StudyTask
 import com.example.studybuddy.viewmodel.DateUtil
 import kotlinx.coroutines.delay
@@ -782,5 +785,73 @@ fun ProofThumb(path: String, title: String, modifier: Modifier = Modifier) {
             maxLines = 1,
             textAlign = TextAlign.Center
         )
+    }
+}
+
+/** 双人可见的留痕照片墙：横向缩略图，点击可放大查看 */
+@Composable
+fun ProofGallery(proofs: List<ProofShot>, emptyText: String) {
+    var viewing by remember { mutableStateOf<ProofShot?>(null) }
+    if (proofs.isEmpty()) {
+        HarmonyCard {
+            Text(emptyText, fontSize = 10.sp, color = Harmony.Ink2, lineHeight = 16.sp)
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            proofs.take(12).forEach { p ->
+                Box(modifier = Modifier.clickable { viewing = p }) {
+                    ProofThumb(path = p.imagePath, title = p.taskTitle)
+                }
+            }
+        }
+    }
+    viewing?.let { shot ->
+        val big = rememberFileImage(shot.imagePath)
+        androidx.compose.ui.window.Dialog(onDismissRequest = { viewing = null }) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = Harmony.Card
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        shot.taskTitle.ifBlank { "学习留痕" },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Harmony.Ink
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "${shot.date} · 已保存的留痕照片",
+                        fontSize = 10.sp,
+                        color = Harmony.Ink2
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    if (big != null) {
+                        Image(
+                            bitmap = big,
+                            contentDescription = shot.taskTitle,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 380.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                        )
+                    } else {
+                        Text("照片暂不可用", fontSize = 11.sp, color = Harmony.Ink2)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    TextButton(onClick = { viewing = null }) {
+                        Text("关闭", color = Harmony.Blue)
+                    }
+                }
+            }
+        }
     }
 }

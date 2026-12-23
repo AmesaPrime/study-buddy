@@ -36,6 +36,7 @@ fun TodayScreen(vm: StudyViewModel, onGoFocus: () -> Unit) {
     val context = LocalContext.current
     var editingTask by remember { mutableStateOf<StudyTask?>(null) }
     val reviewItems by vm.dueReviews.collectAsState(initial = emptyList())
+    val proofs by vm.allProofs.collectAsState(initial = emptyList())
 
     // 操作反馈横幅，3.5 秒后自动消失
     LaunchedEffect(vm.lastMessage) {
@@ -228,6 +229,20 @@ fun TodayScreen(vm: StudyViewModel, onGoFocus: () -> Unit) {
                         onRate = { choice -> vm.rateReview(r, choice) }
                     )
                 }
+            }
+        }
+
+        item {
+            EnterAnimation(delayMs = 130) {
+                SectionTitle("我的学习留痕", "${proofs.size} 张 · 点开可看大图") {}
+            }
+        }
+        item {
+            EnterAnimation(delayMs = 135) {
+                ProofGallery(
+                    proofs = proofs,
+                    emptyText = "还没有留痕照片。在「专注」页点「完成 · 拍照留痕」拍一张，这里和监督端都能看到。"
+                )
             }
         }
 

@@ -98,7 +98,7 @@ body{font-family:"HarmonyOS Sans","PingFang SC","Microsoft YaHei",sans-serif;
 .ibtn.edit{background:linear-gradient(180deg,#D6D2EC,#B9B5D2);box-shadow:0 2px 0 #9692AF,inset 0 1px 1px #ffffff88;width:23px;height:23px}
 .ibtn.edit svg{width:11px;height:11px;fill:none;stroke:#fff;stroke-width:2.2}
 
-.nav{position:absolute;bottom:0;left:0;right:0;height:60px;padding:6px 8px 11px;background:linear-gradient(#ffffffee,#ffffff);border-top:1px solid #EFEDF7;display:flex;justify-content:space-around;box-shadow:0 -6px 20px #0000000c}
+.nav{position:absolute;bottom:0;left:0;right:0;z-index:30;height:60px;padding:6px 8px 11px;background:linear-gradient(#ffffffee,#ffffff);border-top:1px solid #EFEDF7;display:flex;justify-content:space-around;box-shadow:0 -6px 20px #0000000c}
 .nav div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9px;color:var(--ink2);font-weight:600;flex:1;cursor:pointer}
 .nav div.on{color:var(--blue)}
 .nav .ic{width:32px;height:23px;border-radius:999px;display:flex;align-items:center;justify-content:center;transition:.25s}
@@ -270,7 +270,13 @@ body{font-family:"HarmonyOS Sans","PingFang SC","Microsoft YaHei",sans-serif;
 .bar-fill{height:100%;border-radius:999px;box-shadow:inset 0 1px 2px #ffffff88;animation:grow 1s .3s both;transition:width .4s}
 .bar-row .bt{font-size:10px;font-weight:700;width:32px;text-align:right;color:var(--ink2)}
 .shots{display:flex;gap:8px;animation:rise .6s .24s both;flex-wrap:wrap}
-.shot{width:56px;height:56px;border-radius:14px;box-shadow:0 6px 14px #0000001c,inset 0 2px 0 #ffffff88;position:relative;overflow:hidden;flex-shrink:0}
+.shot{width:56px;height:56px;border-radius:14px;box-shadow:0 6px 14px #0000001c,inset 0 2px 0 #ffffff88;position:relative;overflow:hidden;flex-shrink:0;cursor:pointer}
+.shot img{width:100%;height:100%;object-fit:cover;display:block}
+.pv-mask{position:fixed;inset:0;z-index:210;background:#1d1c39cc;backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:20px}
+.pv-mask.show{display:flex;animation:fadein .25s both}
+.pv-card{background:#fff;border-radius:20px;padding:14px;max-width:340px;width:100%;text-align:center;box-shadow:0 24px 60px #00000040}
+.pv-card img{width:100%;max-height:62vh;object-fit:contain;border-radius:14px;display:block}
+.pv-cap{font-size:11px;color:var(--ink2);font-weight:700;margin:10px 0 6px}
 .shot.s1{background:linear-gradient(135deg,#C9D2FF,#A6B4FB)}
 .shot.s2{background:linear-gradient(135deg,#FFD0E2,#FFA8CC)}
 .shot.s3{background:linear-gradient(135deg,#C6EFE2,#8DDCC6)}
@@ -385,9 +391,76 @@ input[type=range]{width:100%;margin:8px 0 2px;accent-color:var(--blue)}
 .d-card .dmid small{font-size:8.5px;color:var(--ink2);display:block;margin-top:2px}
 .d-state{font-size:8.5px;font-weight:800;border-radius:999px;padding:4px 8px;flex-shrink:0}
 
+
+/* ============ 跨手机云同步条 & 登录弹窗 ============ */
+.cloud-bar{position:sticky;top:0;z-index:90;max-width:1400px;margin:0 auto 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:#ffffffd9;border:1px solid #fff;border-radius:16px;padding:8px 14px;box-shadow:0 8px 22px #6B7CF618;backdrop-filter:blur(10px);flex-wrap:wrap}
+.cb-left,.cb-right{display:flex;align-items:center;gap:8px}
+.cb-dot{width:8px;height:8px;border-radius:50%;background:#C9C6DE;flex-shrink:0;box-shadow:0 0 0 3px #C9C6DE33}
+.cb-dot.ok{background:#57D1B2;box-shadow:0 0 0 3px #57D1B233;animation:cbPulse 2.4s infinite}
+.cb-dot.sync{background:#6B7CF6;box-shadow:0 0 0 3px #6B7CF633;animation:cbPulse 1s infinite}
+.cb-dot.error{background:#FF7A9C;box-shadow:0 0 0 3px #FF7A9C33}
+.cb-dot.offline{background:#F5B942;box-shadow:0 0 0 3px #F5B94233}
+@keyframes cbPulse{50%{opacity:.45}}
+#cbText{font-size:11px;font-weight:700;color:var(--ink)}
+.cb-user{font-size:10px;font-weight:700;color:var(--ink2);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cb-btn{border:none;cursor:pointer;font-family:inherit;font-size:10.5px;font-weight:800;color:#fff;border-radius:999px;padding:6px 13px;
+  background:linear-gradient(135deg,#8393FA,var(--blue-d));box-shadow:0 3px 8px #6B7CF644}
+.cb-btn.ghost{background:#F0EEFA;color:var(--ink2);box-shadow:none}
+.cmask{position:fixed;inset:0;z-index:200;background:#2c2a522e;backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:18px}
+.cmask.show{display:flex;animation:fadein .25s both}
+.cmcard{width:100%;max-width:340px;background:#fff;border-radius:24px;padding:22px 20px;box-shadow:0 24px 60px #3a3a6b40;position:relative}
+.cmhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cmhead h3{font-size:15px;font-weight:800;color:var(--ink)}
+.cmhead button{border:none;background:#F2F1F9;color:var(--ink2);width:26px;height:26px;border-radius:50%;font-size:16px;cursor:pointer;line-height:1}
+.cmtip{font-size:11px;color:var(--ink2);line-height:1.6;margin-bottom:14px}
+.cm-tab{font-size:11px;font-weight:800;color:var(--blue);margin:0 0 8px}
+.cmcard input{width:100%;border:1.5px solid #E9E7F5;border-radius:12px;padding:10px 12px;font-family:inherit;font-size:12px;color:var(--ink);outline:none;margin-bottom:9px;background:#FBFAFF}
+.cmcard input:focus{border-color:var(--blue)}
+.cm-row{display:flex;gap:8px}
+.cm-row input{flex:1;min-width:0}
+.cm-row button{flex-shrink:0;border:none;cursor:pointer;font-family:inherit;font-size:10.5px;font-weight:800;color:var(--blue);background:#EEF0FF;border-radius:12px;padding:0 12px}
+.cm-row button:disabled{opacity:.55;cursor:default}
+.cm-err{font-size:10.5px;color:#E26B8F;min-height:16px;margin:2px 0 6px;line-height:1.4}
+.cm-submit,.cm-wx{width:100%;border:none;cursor:pointer;font-family:inherit;font-size:12px;font-weight:800;color:#fff;border-radius:13px;padding:11px;
+  background:linear-gradient(135deg,#8393FA,var(--blue-d));box-shadow:0 6px 14px #6B7CF644}
+.cm-wx{background:linear-gradient(135deg,#7FE0C8,#57D1B2);box-shadow:0 6px 14px #57D1B244;margin-top:10px}
+.cm-divider{text-align:center;font-size:10px;color:var(--ink2);margin:12px 0 0}
+.cm-foot{text-align:center;font-size:9.5px;color:var(--ink2);margin-top:12px}
+
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
 </head>
 <body>
+
+<div id="cloudBar" class="cloud-bar">
+  <div class="cb-left"><span class="cb-dot offline" id="cbDot"></span><span id="cbText">云端同步 · 未登录</span></div>
+  <div class="cb-right"><span id="cbUser" class="cb-user"></span>
+    <button id="cbLogin" class="cb-btn" onclick="openCloudLogin()">登录同步</button>
+    <button id="cbLogout" class="cb-btn ghost" onclick="cloudLogout()" style="display:none">退出</button>
+  </div>
+</div>
+<div id="cloudModal" class="cmask">
+  <div class="cmcard">
+    <div class="cmhead"><h3>☁️ 登录 · 跨手机实时同步</h3><button type="button" onclick="closeCloudLogin()">×</button></div>
+    <p class="cmtip">两部手机登录同一个账号，今日任务、计划、积分、里程碑、奖品、留痕照片与学习笔记都会自动实时同步。</p>
+    <div class="cm-tab">手机号验证码登录 / 注册</div>
+    <input type="tel" id="cmPhone" placeholder="请输入 11 位手机号" maxlength="11" oninput="clearCloudErr()">
+    <div class="cm-row"><input type="text" id="cmCode" placeholder="短信验证码" oninput="clearCloudErr()"><button type="button" id="cmSend" onclick="sendPhoneCode()">获取验证码</button></div>
+    <div id="cmErr" class="cm-err"></div>
+    <button type="button" class="cm-submit" onclick="submitPhoneLogin()">登录 / 注册</button>
+    <div class="cm-divider">或</div>
+    <button type="button" class="cm-wx" onclick="wechatLogin()">微信登录</button>
+    <div class="cm-foot">登录一次后自动保持，无需反复输入验证码</div>
+  </div>
+</div>
+
+
+<input type="file" id="proofFile" accept="image/*" capture="environment" style="display:none" onchange="handleProofFile(this)">
+<div id="proofView" class="pv-mask" onclick="if(event.target===this)closeProofView()">
+  <div class="pv-card"><img id="pvImg" src="" alt="学习留痕"><div class="pv-cap" id="pvCap"></div><button class="tb on" onclick="closeProofView()">关闭</button></div>
+</div>
+
 <div class="head">
   <h1>考研督学 · 界面设计稿</h1>
   <p>少女风 × HarmonyOS　·　数据互通版：今日任务 ✓ 一处勾选，计划月进度 + 学习进度条同步变化　·　点上方标签切换 11 个界面</p>
@@ -605,6 +678,64 @@ let rewards=[
 ];
 let points=1280, streak=12;
 
+
+/* ============ 拍照留痕（学习者端与监督端共享，云同步） ============ */
+function demoShot(label,bg1,bg2,icon){
+  var svg='<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240">'
+    +'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+bg1+'"/><stop offset="1" stop-color="'+bg2+'"/></linearGradient></defs>'
+    +'<rect width="240" height="240" fill="url(#g)"/><text x="120" y="118" font-size="62" text-anchor="middle">'+icon+'</text>'
+    +'<text x="120" y="176" font-size="17" font-family="sans-serif" font-weight="bold" fill="#ffffff" text-anchor="middle">'+esc(label)+'</text></svg>';
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+let proofs=[
+  {id:'p1',date:TODAY,task:'农产品市场的概念',img:demoShot('学习笔记','#8B9BFF','#6B7CF6','📖')},
+  {id:'p2',date:TODAY,task:'核心词 List 3',img:demoShot('单词背诵','#FFB0D1','#FF90BC','📚')},
+  {id:'p3',date:TODAY,task:'微观 · 稀缺',img:demoShot('真题演算','#7FE0C8','#57D1B2','✍️')},
+  {id:'p4',date:TODAY,task:'发展经济学',img:demoShot('大题整理','#FFD97A','#FFAE70','📝')}
+];
+function addProof(task,img){
+  proofs.unshift({id:'p'+Date.now()+Math.floor(Math.random()*100),date:TODAY,task:task||'学习留痕',img:img});
+  if(proofs.length>12)proofs=proofs.slice(0,12);
+  renderAll();
+}
+function shotsHtml(role){
+  var tCnt=proofs.filter(function(p){return p.date===TODAY}).length;
+  var h='<div class="sec-t"><i class="bar"></i>拍照留痕<span class="more">'+(role==='sup'?'今日 '+tCnt+' 张 · 与她共享':'今日 '+tCnt+' 张 · 监督人可见')+'</span></div><div class="shots">';
+  proofs.slice(0,6).forEach(function(p){
+    h+='<div class="shot" onclick="viewProof(\''+p.id+'\')" title="'+esc(p.task)+'"><img src="'+p.img+'" alt="'+esc(p.task)+'"></div>';
+  });
+  h+='<div class="shot add" onclick="captureProof()">＋</div></div>';
+  return h;
+}
+function viewProof(id){
+  var p=proofs.find(function(x){return x.id===id});if(!p)return;
+  $('pvImg').src=p.img;$('pvCap').textContent=(p.task||'学习留痕')+' · '+p.date;
+  $('proofView').classList.add('show');
+}
+function closeProofView(){$('proofView').classList.remove('show')}
+var proofTargetTitle='';
+function captureProof(title){
+  proofTargetTitle=title||'学习留痕';
+  var el=$('proofFile');if(el)el.click();
+}
+function handleProofFile(input){
+  var f=input.files&&input.files[0];if(!f)return;
+  var r=new FileReader();
+  r.onload=function(e){
+    var img=new Image();
+    img.onload=function(){
+      var sc=Math.min(1,480/Math.max(img.width,img.height));
+      var c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      addProof(proofTargetTitle,c.toDataURL('image/jpeg',0.72));
+      toast('留痕照片已上传 · 两端同步');
+    };
+    img.src=e.target.result;
+  };
+  r.readAsDataURL(f);
+  input.value='';
+}
+
 /* ============ 工具 ============ */
 const $=function(id){return document.getElementById(id)};
 function pct(d,t){return t?Math.min(100,Math.round(d/t*100)):0}
@@ -718,6 +849,7 @@ function todayHtml(role){
   h+='<div class="sec-t"><i class="bar"></i>今日任务<span class="more">'+list.length+' 项 · 含 '+list.filter(function(t){return t.review}).length+' 项复习</span></div>';
   h+=groupTasksHtml(list,role,true);
   if(role==='sup')h+='<div class="edit-tip">监督人权限：点 ▶ 进入计时页可代完成，完成后她的进度与积分同步变化</div>';
+  h+=shotsHtml(role);
   return h;
 }
 
@@ -725,7 +857,7 @@ function todayHtml(role){
 function timerHtml(role,task,standalone){
   var t=task||todayTasks()[0],k=role+(standalone?'-focus':'');
   var back=standalone?"switchPage('"+(role==='sup'?'s-today':'l-today')+"')":"closeTimer('"+role+"')";
-  return '<div class="timer'+(standalone?' show':'')+'" id="timer-'+k+'"'+(standalone?' style="position:relative;inset:auto;height:100%;padding-top:40px"':'')+'><div class="t-back" onclick="'+back+'"><svg viewBox="0 0 24 24" fill="none" stroke="#9491B4" stroke-width="2.4"><path d="M15 18l-6-6 6-6"/></svg>返回今日任务</div>'
+  return '<div class="timer'+(standalone?' show':'')+'" id="timer-'+k+'"'+(standalone?' style="position:relative;inset:auto;height:calc(100% - 60px);padding-top:40px"':'')+'><div class="t-back" onclick="'+back+'"><svg viewBox="0 0 24 24" fill="none" stroke="#9491B4" stroke-width="2.4"><path d="M15 18l-6-6 6-6"/></svg>返回今日任务</div>'
    +'<div class="t-task"><span class="tag" id="tTag-'+k+'" style="background:'+SUB[t.s].grad+'">'+SUB[t.s].name+'</span><h2 id="tName-'+k+'">'+esc(t.name)+'</h2></div>'
    +'<div class="t-clock"><div class="t-in"><div class="t-num" id="tNum-'+k+'">00:00</div><div class="t-lb">本次专注用时</div></div></div>'
    +'<div class="rev-prog"><div class="rp-head"><span id="rpTitle-'+k+'">'+(t.review?'艾宾浩斯复习进度':'本次学习将生成复习计划')+'</span><span id="rpStep-'+k+'" style="color:var(--orange)">'+(t.review?'第 '+t.step+' 次 · 下次 '+t.next:'首次 → '+INTERVALS[0])+'</span></div><div class="rp-track" id="rpTrack-'+k+'"></div><div class="rp-foot">间隔逐次拉长，直到掌握为止 · 没有次数上限</div></div>'
@@ -928,7 +1060,7 @@ function supHomeHtml(){
   h+='<div class="sec-t"><i class="bar"></i>快捷操作<span class="more">只有你能用</span></div><div class="qgrid">';
   [['远程指派任务','📌'],['调整积分','🪙'],['推送学习提醒','🔔'],['锁定专注','🔒'],['导出周报','📄'],['查看权限设置','🛡'],['复核留痕','🖼'],['重排每日任务','✨']].forEach(function(q){h+='<button class="qbtn" onclick="quickAction(\''+q[0]+'\')"><span>'+q[1]+'</span>'+q[0]+'</button>'});
   h+='</div>';
-  h+='<div class="sec-t"><i class="bar"></i>截图留痕<span class="more">今日 4 张</span></div><div class="shots"><div class="shot s1"></div><div class="shot s2"></div><div class="shot s3"></div><div class="shot s4"></div><div class="shot add" onclick="quickAction(\'上传留痕截图\')">＋</div></div>';
+  h+=shotsHtml('sup');
   h+='<div class="sec-t"><i class="bar"></i>异常提醒</div><div class="adj-row" style="font-size:10px;color:#D96496;font-weight:700">⚠ 今日娱乐 App 52 分钟，比昨日多 18 分钟</div><div class="adj-row" style="font-size:10px;color:var(--orange);font-weight:700">⏰ 1 条复习已积压 · 建议今晚清掉</div>';
   return h;
 }
@@ -967,6 +1099,9 @@ function buildStage(){
   }).join('');
 }
 function switchPage(id){
+  // 离开当前页面时清理可能残留的计时遮罩与计时器，
+  // 否则从「专注」切回「今日」时 today 页的 .timer.show 会盖住任务列表，看起来进不去今日页
+  closeTimer('learner');closeTimer('sup');
   document.querySelectorAll('.tb').forEach(function(b){b.classList.toggle('on',b.dataset.p===id)});
   document.querySelectorAll('.page-wrap').forEach(function(p){p.classList.toggle('show',p.id===id)});
 }
@@ -1026,8 +1161,11 @@ function closeTimer(role){clearInterval(tick);var o=$('timer-'+role);if(o)o.clas
 function togglePause(k){var b=$('tPause-'+k);if(!b)return;paused=!paused;var sp=b.querySelector('span');sp.textContent=paused?'继续':'暂停';var other=$('tPause-'+(k.indexOf('focus')>=0?k.replace('-focus',''):k+'-focus'));if(other)other.querySelector('span').textContent=sp.textContent}
 function toggleLock(k){var b=$('tLock-'+k);if(!b)return;var s=b.querySelector('span'),on=s.textContent==='锁机中';s.textContent=on?'已解锁':'锁机中';b.classList.toggle('off');var ob=$('tLock-'+(k.indexOf('focus')>=0?k.replace('-focus',''):k+'-focus'));if(ob){ob.querySelector('span').textContent=s.textContent;ob.classList.toggle('off')}}
 function finishTask(k){
+  var title=(activeTask&&activeTask.name)||todayTasks()[0].name||'学习留痕';
   if(activeTask&&!activeTask.done)toggleTask(activeTask.id);
   if(k.indexOf('focus')<0)closeTimer(k);else{clearInterval(tick);activeTask=null}
+  addProof(title,demoShot('完成留痕','#8B9BFF','#A88BF2','✅'));
+  captureProof(title);
   toast('完成留痕已上传 · 进度与积分已同步');
 }
 function toggleSwitch(el){el.classList.toggle('off')}
@@ -1059,7 +1197,7 @@ function addCat(sk){var s=Object.keys(SUB).find(function(k){return SUB[k].name==
 /* ============ 里程碑 / 奖品（监督人高权限） ============ */
 var pendingIcon=null,_save=null,_del=null;
 function iconField(it){return '<label>图标（可上传图片）</label><div class="ico-row"><div class="ico-prev" id="iconPreview">'+imgOrIcon(it)+'</div><input type="file" accept="image/*" id="iconFile" onchange="handleIcon(this)"></div>'}
-function handleIcon(input){if(!input.files||!input.files[0])return;var r=new FileReader();r.onload=function(e){pendingIcon=e.target.result;var p=$('iconPreview');if(p)p.innerHTML='<img src="'+pendingIcon+'" alt="图标">'};r.readAsDataURL(input.files[0])}
+function handleIcon(input){if(!input.files||!input.files[0])return;var r=new FileReader();r.onload=function(e){var img=new Image();img.onload=function(){var sc=Math.min(1,240/Math.max(img.width,img.height));var c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);pendingIcon=c.toDataURL('image/jpeg',0.72);var p=$('iconPreview');if(p)p.innerHTML='<img src="'+pendingIcon+'" alt="图标">'};img.src=e.target.result};r.readAsDataURL(input.files[0])}
 function showModal(title,desc,body,onSave,delLabel,onDel){_save=onSave;_del=onDel||null;$('gmTitle').textContent=title;$('gmDesc').textContent=desc;$('gmBody').innerHTML=body;var bs=$('gmBody').parentNode.querySelectorAll('.modal-btns button');bs[0].style.display='';bs[1].style.display='';bs[2].style.display='';var d=$('gmDel');d.style.display=delLabel?'':'none';d.textContent=delLabel||'删除';pendingIcon=null;$('gmodal').classList.add('show')}
 function closeModal(){$('gmodal').classList.remove('show');pendingIcon=null}
 function modalSave(){if(_save)_save();closeModal()}
@@ -1112,9 +1250,253 @@ function importTpl(name){
   renderAll();
 }
 
+
+/* ============ 跨手机实时同步 · 云后端 ============ */
+const CLOUD_CFG = {
+  endpoint: 'https://kaoyan-study-design.app.workbuddy.host',
+  oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
+  publishableKey: 'wbpk_8wEsU5ptzVz333aAAO8v58_mJotKT1I0l2iYC3NR6aBUkRVQ1HoI4lh'
+};
+const cloud = (window.WorkBuddyCloud && typeof WorkBuddyCloud.createWorkBuddyCloud === 'function')
+  ? WorkBuddyCloud.createWorkBuddyCloud({
+      endpoint: CLOUD_CFG.endpoint,
+      oauthRelayBaseUrl: CLOUD_CFG.oauthRelayBaseUrl,
+      publishableKey: CLOUD_CFG.publishableKey
+    }) : null;
+
+let currentSession=null, cloudRowId=null, cloudRev=0, syncReady=false, suppressSync=false, syncing=false, pendingSync=false;
+let syncTimer=null, pollTimer=null, pendingOtp=null;
+
+function setCloudStatus(kind,text){
+  var d=$('cbDot'),t=$('cbText');if(!d||!t)return;
+  d.className='cb-dot '+kind;t.textContent=text;
+}
+function setCloudErr(msg){$('cmErr').textContent=msg||''}
+function clearCloudErr(){setCloudErr('')}
+function openCloudLogin(){setCloudErr('');$('cloudModal').classList.add('show')}
+function closeCloudLogin(){$('cloudModal').classList.remove('show')}
+function updateUserUI(user){
+  var name=(user&&(user.name||user.nickName))||'已登录';
+  $('cbUser').textContent=name;$('cbLogin').style.display='none';$('cbLogout').style.display='';
+}
+function resetUserUI(){
+  $('cbUser').textContent='';$('cbLogin').style.display='';$('cbLogout').style.display='none';
+}
+
+function packState(){
+  return {cats:cats,months:months,weeks:weeks,dayTasks:dayTasks,history:history,sched:sched,
+          milestones:milestones,rewards:rewards,points:points,streak:streak,proofs:proofs};
+}
+function applyState(s){
+  if(!s||typeof s!=='object')return;
+  if(Array.isArray(s.cats))cats=s.cats;
+  if(Array.isArray(s.months))months=s.months;
+  if(Array.isArray(s.weeks))weeks=s.weeks;
+  if(s.dayTasks&&typeof s.dayTasks==='object')dayTasks=s.dayTasks;
+  if(Array.isArray(s.history))history=s.history;
+  if(s.sched&&typeof s.sched==='object')sched=s.sched;
+  if(Array.isArray(s.milestones))milestones=s.milestones;
+  if(Array.isArray(s.rewards))rewards=s.rewards;
+  if(typeof s.points==='number')points=s.points;
+  if(typeof s.streak==='number')streak=s.streak;
+  if(Array.isArray(s.proofs))proofs=s.proofs;
+}
+function sameState(a,b){
+  try{return JSON.stringify(a)===JSON.stringify(b)}catch(e){return false}
+}
+
+async function pullState(initial){
+  if(!cloud)return false;
+  try{
+    var res=await cloud.database.from('study_state').select('id, state, rev').limit(1);
+    if(res.error){setCloudStatus('error','同步失败：'+res.error.message);return false}
+    var row=Array.isArray(res.data)?res.data[0]:null;
+    if(!row){
+      var ins=await cloud.database.from('study_state').insert({state:packState(),rev:1}).select('id, rev');
+      if(ins.error){setCloudStatus('error','初始化云端失败：'+ins.error.message);return false}
+      cloudRowId=ins.data[0].id;cloudRev=Number(ins.data[0].rev);
+      return true;
+    }
+    cloudRowId=row.id;cloudRev=Number(row.rev);
+    if(initial||!sameState(packState(),row.state)){
+      suppressSync=true;
+      applyState(row.state);
+      renderAll();
+      suppressSync=false;
+    }
+    return true;
+  }catch(e){setCloudStatus('error','网络异常，暂时无法同步');return false}
+}
+
+async function pushState(){
+  if(!cloud||!currentSession)return;
+  if(syncing){pendingSync=true;return}
+  syncing=true;
+  try{
+    var cur=await cloud.database.from('study_state').select('id, rev').limit(1);
+    if(cur.error){setCloudStatus('error','同步失败：'+cur.error.message);return}
+    var row=Array.isArray(cur.data)?cur.data[0]:null;
+    if(!row){
+      var ins=await cloud.database.from('study_state').insert({state:packState(),rev:1}).select('id, rev');
+      if(ins.error){setCloudStatus('error','同步失败：'+ins.error.message);return}
+      cloudRowId=ins.data[0].id;cloudRev=Number(ins.data[0].rev);
+    }else{
+      cloudRowId=row.id;
+      var upd=await cloud.database.from('study_state')
+        .update({state:packState(),rev:Number(row.rev)+1})
+        .eq('id',cloudRowId).eq('rev',row.rev).select('id, rev');
+      if(upd.error){setCloudStatus('error','同步失败：'+upd.error.message);return}
+      if(!Array.isArray(upd.data)||upd.data.length===0){
+        setCloudStatus('sync','正在合并另一台设备的更新…');
+        var again=await cloud.database.from('study_state').select('id, rev').limit(1);
+        var r2=Array.isArray(again.data)?again.data[0]:null;
+        if(!r2){setCloudStatus('error','同步冲突，请稍后重试');return}
+        var upd2=await cloud.database.from('study_state')
+          .update({state:packState(),rev:Number(r2.rev)+1})
+          .eq('id',r2.id).eq('rev',r2.rev).select('id, rev');
+        if(upd2.error||!upd2.data||!upd2.data.length){setCloudStatus('error','同步冲突，请稍后重试');return}
+        cloudRowId=upd2.data[0].id;cloudRev=Number(upd2.data[0].rev);
+      }else{cloudRev=Number(upd.data[0].rev)}
+    }
+    setCloudStatus('ok','已同步 · 实时');
+  }catch(e){setCloudStatus('error','网络异常，修改暂未上传')}
+  finally{
+    syncing=false;
+    if(pendingSync){pendingSync=false;scheduleSync()}
+  }
+}
+
+function scheduleSync(){
+  if(!syncReady||!cloud||!currentSession||suppressSync)return;
+  clearTimeout(syncTimer);
+  setCloudStatus('sync','同步中…');
+  syncTimer=setTimeout(function(){syncTimer=null;pushState()},350);
+}
+
+function startPolling(){
+  clearInterval(pollTimer);
+  pollTimer=setInterval(async function(){
+    if(!cloud||!currentSession||document.hidden||syncing||syncTimer)return;
+    try{
+      var probe=await cloud.database.from('study_state').select('rev').limit(1);
+      if(probe.error||!Array.isArray(probe.data)||!probe.data.length)return;
+      if(Number(probe.data[0].rev)<=Number(cloudRev))return;
+      var res=await cloud.database.from('study_state').select('id, state, rev').limit(1);
+      if(res.error||!Array.isArray(res.data)||!res.data.length)return;
+      var row=res.data[0];
+      if(Number(row.rev)>Number(cloudRev)&&!sameState(packState(),row.state)){
+        cloudRev=Number(row.rev);
+        suppressSync=true;applyState(row.state);renderAll();suppressSync=false;
+        setCloudStatus('ok','已同步 · 实时');
+        toast('已同步另一台设备的更新');
+      }
+    }catch(e){}
+  },2500);
+}
+function stopPolling(){clearInterval(pollTimer);pollTimer=null;clearTimeout(syncTimer);syncTimer=null}
+
+async function onSignedIn(session){
+  currentSession=session;
+  updateUserUI(session&&session.user);
+  closeCloudLogin();
+  setCloudStatus('sync','正在加载云端数据…');
+  syncReady=false;
+  var ok=await pullState(true);
+  if(ok){syncReady=true;startPolling();setCloudStatus('ok','已同步 · 实时')}
+}
+
+async function sendPhoneCode(){
+  if(!cloud)return setCloudErr('云服务未就绪，请刷新页面重试');
+  var phone=($('cmPhone').value||'').trim();
+  if(!/^1\d{10}$/.test(phone)){setCloudErr('请输入正确的 11 位手机号');return}
+  setCloudErr('');
+  var btn=$('cmSend');btn.disabled=true;btn.textContent='发送中…';
+  try{
+    var sent=await cloud.auth.sendOtp({phone:phone});
+    if(sent.error){setCloudErr(sent.error.message);btn.disabled=false;btn.textContent='获取验证码';return}
+    pendingOtp={phone:phone,verificationId:sent.data.verificationId,isExistingUser:sent.data.isExistingUser};
+    setCloudErr('验证码已发送，请查收短信');
+    var s=60;btn.disabled=true;
+    var tm=setInterval(function(){btn.textContent=s+'s 后重发';if(--s<0){clearInterval(tm);btn.disabled=false;btn.textContent='重新获取'}},1000);
+  }catch(e){setCloudErr('发送失败，请稍后重试');btn.disabled=false;btn.textContent='获取验证码'}
+}
+
+async function submitPhoneLogin(){
+  if(!cloud)return setCloudErr('云服务未就绪，请刷新页面重试');
+  var phone=($('cmPhone').value||'').trim(),code=($('cmCode').value||'').trim(),pending=pendingOtp;
+  if(!pending||pending.phone!==phone){setCloudErr('请先获取当前手机号的验证码');return}
+  if(!code){setCloudErr('请输入验证码');return}
+  setCloudErr('');
+  try{
+    var done=await cloud.auth.verifyOtp({phone:pending.phone,verificationId:pending.verificationId,
+      isExistingUser:pending.isExistingUser,token:code});
+    if(done.error){setCloudErr(done.error.message);return}
+    pendingOtp=null;
+    await onSignedIn(done.data);
+  }catch(e){setCloudErr('登录失败，请稍后重试')}
+}
+
+async function wechatLogin(){
+  if(!cloud)return setCloudErr('云服务未就绪，请刷新页面重试');
+  var back=new URL(location.href);back.pathname='/';
+  for(var k of ['code','state','provider'])back.searchParams.delete(k);
+  try{
+    var res=await cloud.auth.signInWithOAuth({provider:'wechat',redirectTo:back.toString()});
+    if(res.error){setCloudErr(res.error.message);return}
+    location.assign(res.data.url);
+  }catch(e){setCloudErr('微信登录暂不可用，请改用手机号验证码')}
+}
+
+async function cloudLogout(){
+  if(!cloud)return;
+  try{await cloud.auth.signOut()}catch(e){}
+  currentSession=null;syncReady=false;cloudRowId=null;cloudRev=0;stopPolling();
+  resetUserUI();setCloudStatus('offline','已退出 · 仅本地预览');
+  toast('已退出云端同步');
+}
+
+async function continueNormalStartup(){
+  try{
+    var res=await cloud.auth.getSession();
+    if(res.error||!res.data){setCloudStatus('offline','未登录 · 仅本地预览');return}
+    await onSignedIn(res.data);
+  }catch(e){setCloudStatus('offline','未登录 · 仅本地预览')}
+}
+
+async function initCloud(){
+  if(!cloud){setCloudStatus('error','云服务未加载，请联网后刷新');return}
+  var url=new URL(location.href);
+  if(!url.searchParams.has('code')&&!url.searchParams.has('error')){
+    await continueNormalStartup();return;
+  }
+  var provider=url.searchParams.get('provider');
+  if(provider!=='workbuddy'&&provider!=='wechat'){
+    setCloudStatus('error','授权回调缺少有效的登录方式，请重新登录');return;
+  }
+  var handler=provider==='workbuddy'?cloud.auth.handleWorkBuddyCallback:cloud.auth.handleWechatWebCallback;
+  if(typeof handler!=='function'){setCloudStatus('error','暂时无法使用此方式登录');return}
+  try{
+    var res=await handler.call(cloud.auth);
+    if(res.error){setCloudStatus('error',res.error.message);return}
+    if(res.data){
+      for(var k of ['code','state','provider'])url.searchParams.delete(k);
+      history.replaceState(null,'',url.pathname+url.search+url.hash);
+      await onSignedIn(res.data);
+    }else{await continueNormalStartup()}
+  }catch(e){setCloudStatus('error','登录回调处理失败，请重试')}
+}
+
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden&&currentSession){pullState(false)}
+});
+$('cloudModal').addEventListener('click',function(e){if(e.target===this)closeCloudLogin()});
+
 /* ============ 启动 ============ */
 $('gmodal').addEventListener('click',function(e){if(e.target===this)closeModal()});
+var _baseRenderAll=renderAll;
+renderAll=function(){_baseRenderAll.apply(this,arguments);scheduleSync()};
 buildStage();renderAll();
+initCloud();
 </script>
 </body>
 </html>

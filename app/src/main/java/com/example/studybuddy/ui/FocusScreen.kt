@@ -39,6 +39,7 @@ import kotlinx.coroutines.delay
 fun FocusScreen(vm: StudyViewModel) {
     val tasks by vm.todayTasks.collectAsState(initial = emptyList())
     val sessions by vm.todaySessions.collectAsState(initial = emptyList())
+    val proofs by vm.allProofs.collectAsState(initial = emptyList())
     val context = LocalContext.current
 
     val focusId = vm.focusTaskId
@@ -55,7 +56,7 @@ fun FocusScreen(vm: StudyViewModel) {
             vm.saveProof(bmp, task?.title ?: "")
             android.widget.Toast.makeText(
                 context,
-                "留痕已保存 · 监督者端能看到",
+                "留痕已保存 · 今日页和监督端都能看到",
                 android.widget.Toast.LENGTH_SHORT
             ).show()
         } else {
@@ -289,6 +290,20 @@ fun FocusScreen(vm: StudyViewModel) {
                     StatBox("今日次数", "${sessions.size}", Harmony.Purple, Modifier.weight(1f))
                     StatBox("本次用时", "${minutes}分", Harmony.Mint, Modifier.weight(1f))
                 }
+            }
+        }
+
+        item {
+            EnterAnimation(delayMs = 140) {
+                SectionTitle("我的学习留痕", "${proofs.size} 张 · 点开可看大图") {}
+            }
+        }
+        item {
+            EnterAnimation(delayMs = 145) {
+                ProofGallery(
+                    proofs = proofs,
+                    emptyText = "还没有留痕照片。点上方「完成 · 拍照留痕」拍一张，这里和今日页、监督端都能看到。"
+                )
             }
         }
 
