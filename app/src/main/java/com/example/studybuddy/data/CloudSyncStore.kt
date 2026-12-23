@@ -145,7 +145,7 @@ object CloudSyncStore {
     /** 在单一事务内重建所有表；返回其中的 settings 与 focusLive 供 ViewModel 同步内存状态 */
     suspend fun apply(db: AppDatabase, dao: StudyDao, json: JSONObject): Pair<ExamSetting?, JSONObject?> {
         if (json.optString("schema", "") != SCHEMA) return null to null
-        db.withTransaction {
+        return db.withTransaction {
             dao.clearTasks()
             dao.clearCategories()
             dao.clearPlans()

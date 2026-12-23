@@ -23,7 +23,7 @@ class CloudClient(context: Context) {
         private const val PUBLISHABLE_KEY =
             "wbpk_8wEsU5ptzVz333aAAO8v58_mJotKT1I0l2iYC3NR6aBUkRVQ1HoI4lh"
         private const val AUTH_BASE = "$ENDPOINT/.cloud/auth"
-        private const val DB_BASE = "$ENDPOINT/.cloud/database/rest/study_state"
+        private const val DB_BASE = "$ENDPOINT/.cloud/database/rest/study_state_app"
         private const val PREF = "studybuddy_cloud_session"
         private const val CONNECT_TIMEOUT = 12000
         private const val READ_TIMEOUT = 15000
